@@ -158,6 +158,7 @@ The Studio must be able to produce a complete 5–6 minute track without outside
 - Mixer with volume, pan, mute, solo and level meters
 - Automation curves for volume, filter, reverb and echo
 - A limiter on the master, always on, so nothing clips harshly
+- Master volume in the transport bar, remembered on the device and never applied to exports
 - **Freeze** turns a heavy track into audio, and Unfreeze restores it
 
 ### Getting unstuck
@@ -183,7 +184,7 @@ All built-in sounds are generated with the Web Audio API. That keeps the site sm
 | Other | Guitar, strings | Plucked-string model, layered saws |
 | Transitions | Riser, downlifter, crash, impact, snare roll | Filtered noise and pitch sweeps |
 
-Generated piano and guitar will sound stylised, not realistic. Each instrument has 3–5 presets.
+Generated piano and guitar sound stylised, not realistic, and that is accepted. Each instrument has 3–5 presets.
 
 ### Signal path
 
@@ -325,10 +326,10 @@ Each phase ends with something usable. Do not start the next one until its check
 
 ### Phase 1: A loop that sounds good
 
-Audio engine, trance kit, offbeat bass, supersaw, pluck, pad, beat grid, piano roll, undo, autosave and WAV export of a loop.
+Audio engine, trance kit, offbeat bass, supersaw, pluck, pad, beat grid, piano roll, master volume, undo, autosave and WAV export of a loop.
 
 - [ ] A 10-minute loop on a phone has no drift, clicks or dropped notes
-- [ ] Rendered note starts are within 1 ms of their calculated time
+- [x] Rendered note starts are within 1 ms of their calculated time
 - [ ] The exported loop sounds the same as playback
 - [ ] A beat and bassline can be made on a phone without zooming the page
 - [ ] **Listening check:** the kick, bass and supersaw sound good on headphones
@@ -369,7 +370,7 @@ The other four sample songs, remaining instruments and kits, own samples, share 
 
 **If time runs short,** cut from phase 5 first, then Freeze and extra automation targets. Keep the lessons, the rhythm trainer and the Move pack, because they are what makes Offbeat different.
 
-## Risks and open decisions
+## Risks and decisions
 
 The biggest risk is sound quality. Code can check timing and notes, but only a person can judge whether a kick or supersaw is good.
 
@@ -382,9 +383,9 @@ The biggest risk is sound quality. Code can check timing and notes, but only a p
 | Long exports run out of memory on tablets | Render stems one at a time and release each before the next |
 | Studio grows and hides the lessons | Simple view by default, and new features go in Full |
 
-### Open decisions
+### Decisions
 
-- [ ] Is the name Offbeat free to use for a music app?
-- [ ] Is a stylised piano and guitar acceptable, or should small licensed samples be added?
-- [ ] Should the interface be English only, or English and Romanian?
-- [ ] Which licence applies to the code, and which to the sample songs?
+- **Name:** Offbeat, for now. Some games and sites use the word, but no DAW was found using it.
+- **Language:** English only. Romanian may come later.
+- **Piano and guitar:** stylised, generated sounds. No samples.
+- **Licence:** MIT for now, to be confirmed before publishing. It also covers the sample songs unless they get their own licence.
