@@ -25,19 +25,40 @@ export function sawWaves(ctx) {
   });
 }
 
-/** Schedule one note. Returns { releaseAt, endAt, kill(time) }. */
-export function playSynth(ctx, waves, preset, params, output, { pitch, velocity, time, duration }) {
+/** What the sound sliders do to an instrument. In the middle, nothing. */
+function shaped(preset, params) {
+  const at = (name) => (params[name] ?? 0.5) - 0.5;
+  const res = at('resonance');
+  return {
+    resonance: res > 0 ? preset.resonance + res * 26 : preset.resonance * (1 + res * 2),
+    attack: preset.attack * 2 ** (at('attack') * (at('attack') > 0 ? 14 : 4)),
+    release: preset.release * 2 ** (at('release') * 6),
+    detune: preset.detune * (at('detune') > 0 ? 1 + at('detune') * 3 : 1 + at('detune') * 2),
+  };
+}
+
+/** The filter slider in cents, three octaves each way. */
+export const filterCents = (value) => (value - 0.5) * 7200;
+
+/**
+ * Schedule one note. `bend` is a node whose output bends the filter, so sliders and curves
+ * also move notes that are already sounding. Returns { releaseAt, endAt, kill(time) }.
+ */
+export function playSynth(ctx, waves, instrument, params, bend, output, { pitch, velocity, time, duration }) {
+  const preset = { ...instrument, ...shaped(instrument, params) };
   const hz = pitchToHz(pitch);
   const sources = [];
 
   const filter = ctx.createBiquadFilter();
   filter.type = 'lowpass';
   filter.Q.value = preset.resonance;
-  const bright = 2 ** (((params.filter ?? 0.5) - 0.5) * 6) * (hz / 261) ** 0.35 * (0.6 + 0.4 * velocity);
+  const bright = (hz / 261) ** 0.35 * (0.6 + 0.4 * velocity);
   const ceiling = Math.min(18000, ctx.sampleRate * 0.45);
   const rest = clamp(preset.cutoff * bright, 40, ceiling);
   const open = clamp((preset.cutoff + preset.sweep) * bright, 40, ceiling);
   filter.frequency.setValueAtTime(open, time);
+  filter.detune.automationRate = 'k-rate'; // much cheaper, and still smooth
+  bend.connect(filter.detune);
   if (open !== rest) filter.frequency.setTargetAtTime(rest, time, preset.sweepTime);
 
   // Saws alternate left and right for width. Narrow sounds share one channel.
@@ -103,7 +124,10 @@ export function playSynth(ctx, waves, preset, params, output, { pitch, velocity,
     s.start(time);
     s.stop(endAt);
   }
-  sources[0].onended = () => out.disconnect();
+  sources[0].onended = () => {
+    out.disconnect();
+    bend.disconnect(filter.detune);
+  };
 
   return {
     releaseAt, endAt,

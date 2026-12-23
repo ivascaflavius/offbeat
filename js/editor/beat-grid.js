@@ -1,12 +1,12 @@
 // Drum steps. Tap a square to add or remove a hit; drag along a row to paint several.
 import { BAR, STEP, clamp } from '../state/project.js';
 import { KIT } from '../../data/instruments.js';
-import { GridView, RULER } from './grid-view.js';
+import { PatternView } from './pattern-view.js';
 
 const LOUD = 1;
 const SOFT = 0.5;
 
-export class BeatGrid extends GridView {
+export class BeatGrid extends PatternView {
   rows = KIT;
   gutter = 78;
   soft = false;
@@ -15,9 +15,9 @@ export class BeatGrid extends GridView {
     this.rowHeight = clamp(this.viewHeight / KIT.length, 40, 72);
   }
 
-  press(row) { this.engine.preview(this.track, KIT[row].pitch, 1); }
+  press(row) { this.engine.preview(this.track, KIT[row].pitch, { velocity: 1 }); }
 
-  #step(x) { return clamp(Math.floor(this.tickAt(x) / STEP), 0, this.loop / STEP - 1) * STEP; }
+  #step(x) { return clamp(Math.floor(this.tickAt(x) / STEP), 0, this.length / STEP - 1) * STEP; }
 
   begin(p) {
     const row = this.rowAt(p.y);
@@ -29,7 +29,7 @@ export class BeatGrid extends GridView {
     const isSoft = same && same.velocity <= 0.6;
     this.stroke = { pitch, velocity, remove: Boolean(same) && isSoft === this.soft, last: start };
     this.#paint(start);
-    if (!this.stroke.remove && !this.engine.playing) this.engine.preview(this.track, pitch, velocity);
+    if (!this.stroke.remove && !this.engine.playing) this.engine.preview(this.track, pitch, { velocity });
   }
 
   drag(p) {
@@ -56,8 +56,8 @@ export class BeatGrid extends GridView {
     const gap = this.stepWidth > 14 ? 2 : 1;
     KIT.forEach((drum, row) => {
       const y = this.y(row);
-      if (y > this.h || y + this.rowHeight < RULER) return;
-      for (let t = first; t < this.loop; t += STEP) {
+      if (y > this.h || y + this.rowHeight < this.ruler) return;
+      for (let t = first; t < this.length; t += STEP) {
         const x = this.x(t);
         if (x > this.w) break;
         const velocity = hits.get(`${drum.pitch}:${t}`);
@@ -74,11 +74,11 @@ export class BeatGrid extends GridView {
       g.globalAlpha = 1;
     });
     g.fillStyle = c.quiet;
-    for (let t = Math.ceil(this.scrollX / BAR) * BAR; t < this.loop; t += BAR) {
-      g.fillRect(Math.round(this.x(t)) - 1, RULER, 2, this.h);
+    for (let t = Math.ceil(this.scrollX / BAR) * BAR; t < this.length; t += BAR) {
+      g.fillRect(Math.round(this.x(t)) - 1, this.ruler, 2, this.h);
     }
     g.fillStyle = c.panel;
-    g.fillRect(0, RULER, this.gutter, this.h);
+    g.fillRect(0, this.ruler, this.gutter, this.h);
     KIT.forEach((drum, row) => this.label(g, c, row, drum.name, false));
   }
 }

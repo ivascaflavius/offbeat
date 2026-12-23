@@ -2,7 +2,7 @@
 
 const DB = 'offbeat';
 const STORE = 'projects';
-const CURRENT = 'current';
+const LAST = 'offbeat-last-song';
 const SAVE_DELAY = 1000;
 
 function openDb() {
@@ -29,33 +29,70 @@ async function run(mode, action) {
   }
 }
 
-export const loadCurrent = () => run('readonly', (s) => s.get(CURRENT));
+// The first version kept a bare project under the key "current". It still opens.
+const unwrap = (id, value) => (value ? { id, project: value.project ?? value, savedAt: value.savedAt ?? 0 } : null);
 
-export function autosave(store, onStatus) {
-  let timer = 0;
-  let askedToPersist = false;
+export const loadSong = async (id) => unwrap(id, await run('readonly', (s) => s.get(id)));
+export const deleteSong = (id) => run('readwrite', (s) => s.delete(id));
 
-  const save = async () => {
-    clearTimeout(timer);
-    timer = 0;
+/** Every saved song, newest first. */
+export async function listSongs() {
+  const [ids, values] = await Promise.all([
+    run('readonly', (s) => s.getAllKeys()), run('readonly', (s) => s.getAll()),
+  ]);
+  return ids.map((id, i) => unwrap(id, values[i])).sort((a, b) => b.savedAt - a.savedAt);
+}
+
+export async function loadLastSong() {
+  let id = null;
+  try { id = localStorage.getItem(LAST); } catch { /* storage is off */ }
+  return (id && await loadSong(id)) || (await listSongs())[0] || null;
+}
+
+export class Autosave {
+  #timer = 0;
+  #asked = false;
+  id = crypto.randomUUID?.() ?? String(Date.now());
+
+  constructor(store, onStatus) {
+    this.store = store;
+    this.onStatus = onStatus;
+    store.addEventListener('edit', () => {
+      clearTimeout(this.#timer);
+      this.#timer = setTimeout(() => this.save(), SAVE_DELAY);
+    });
+    // Leaving the page must not lose the last second of work.
+    addEventListener('pagehide', () => this.flush());
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.flush(); });
+  }
+
+  /** Open a project. Without an id it is a new song, saved at its first edit. */
+  async open(project, id = crypto.randomUUID?.() ?? String(Date.now())) {
+    await this.flush();
+    this.id = id;
+    this.#remember();
+    this.store.open(project);
+  }
+
+  flush() { return this.#timer ? this.save() : Promise.resolve(); }
+
+  #remember() { try { localStorage.setItem(LAST, this.id); } catch { /* not remembered */ } }
+
+  async save() {
+    clearTimeout(this.#timer);
+    this.#timer = 0;
+    const { id } = this;
     try {
-      await run('readwrite', (s) => s.put(store.project, CURRENT));
-      onStatus(true);
-      if (!askedToPersist) {
-        askedToPersist = true;
+      const value = { project: this.store.project, savedAt: Date.now() };
+      await run('readwrite', (s) => s.put(value, id));
+      this.#remember();
+      this.onStatus(true);
+      if (!this.#asked) {
+        this.#asked = true;
         navigator.storage?.persist?.().catch(() => {});
       }
     } catch {
-      onStatus(false);
+      this.onStatus(false);
     }
-  };
-
-  store.addEventListener('change', () => {
-    clearTimeout(timer);
-    timer = setTimeout(save, SAVE_DELAY);
-  });
-  // Leaving the page must not lose the last second of work.
-  const flush = () => { if (timer) save(); };
-  addEventListener('pagehide', flush);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
+  }
 }

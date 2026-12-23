@@ -19,8 +19,8 @@ export function encodeWav([left, right], sampleRate, repeats = 1) {
   return new Blob([header, ...Array(repeats).fill(pcm)], { type: 'audio/wav' });
 }
 
-export const fileName = (title) =>
-  `${title.normalize('NFKD').replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'offbeat'}.wav`;
+export const fileName = (title, ending) =>
+  `${title.normalize('NFKD').replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'offbeat'}.${ending}`;
 
 export function download(blob, name) {
   const link = document.createElement('a');

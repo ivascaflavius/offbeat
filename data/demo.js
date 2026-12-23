@@ -52,13 +52,13 @@ function build(title, notes) {
   return {
     format: 'offbeat', version: 1, title, bpm: 136, swing: 0,
     key: { root: 'A', scale: 'minor' },
-    loop: { start: 0, length },
+    loop: { start: 0, length, on: true },
     tracks: TRACKS.map(([id, name, instrument, volume]) => ({
       id, name, instrument, params: { ...INSTRUMENTS[instrument].params },
-      volume, pan: 0, mute: false, solo: false,
+      volume, pan: 0, mute: false, solo: false, frozen: false,
     })),
-    patterns: TRACKS.map(([id]) => ({ id: `${id}-1`, length, notes: notes[id] ?? [] })),
-    blocks: TRACKS.map(([id]) => ({ track: id, pattern: `${id}-1`, start: 0, length })),
+    patterns: TRACKS.map(([id]) => ({ id: `${id}-1`, track: id, length, notes: notes[id] ?? [] })),
+    blocks: TRACKS.map(([id]) => ({ id: `${id}-b`, track: id, pattern: `${id}-1`, start: 0, length, offset: 0 })),
     automation: [],
     sections: [],
   };

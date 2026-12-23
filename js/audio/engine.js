@@ -1,27 +1,41 @@
 // Live playback. A worker wakes the scheduler, which queues notes slightly ahead on the audio clock.
-import { secondsPerTick } from '../state/project.js';
+import { BAR, secondsPerTick, songEnd } from '../state/project.js';
+import { FreezeCache } from './freeze.js';
 import { Performer } from './performer.js';
 
 const LOOKAHEAD = 0.15;
 const START_DELAY = 0.06;
+const FREEZE_DELAY = 400;
+const STRUGGLE = 0.06; // seconds of missing sound in one check that count as falling behind
 
 export class Engine extends EventTarget {
   #store;
+  #project; // what is heard: the store's project, or a slider's change before it is committed
   #ctx = null;
   #performer = null;
   #worker = null;
-  #frontier = 0; // next tick to schedule
-  #anchors = []; // points where tick and time are known; a new one starts at each tempo change
-  #bpm = 0;
+  #clips = new FreezeCache();
+  #freezeTimer = 0;
+  #frontier = 0; // next song tick to schedule
+  #anchors = []; // moments where song tick and time are both known: starts, tempo changes, loop jumps
+  #endsAt = Infinity;
+  #health = null;
   playing = false;
   startTick = 0;
-  lateWakes = 0;
   volume = 0.5; // master volume, 0 to 1; not part of the project and never exported
 
   constructor(store) {
     super();
     this.#store = store;
-    store.addEventListener('change', () => this.#performer?.mixer.update(store.project));
+    this.#project = store.project;
+    store.addEventListener('open', () => {
+      this.stop();
+      this.startTick = 0;
+    });
+    store.addEventListener('change', () => {
+      this.hear(store.project);
+      this.#freeze();
+    });
   }
 
   /** Must first run inside a tap or click, or browsers keep the audio silent. */
@@ -30,14 +44,16 @@ export class Engine extends EventTarget {
       if (navigator.audioSession) navigator.audioSession.type = 'playback';
       this.#ctx = new AudioContext({ latencyHint: 'interactive' });
       const maxVoices = matchMedia('(pointer: coarse)').matches ? 48 : 96;
-      this.#performer = new Performer(this.#ctx, this.#store.project, { maxVoices });
+      this.#performer = new Performer(this.#ctx, this.#project, { maxVoices, clips: this.#clips, meters: true });
       this.#performer.mixer.setListening(this.volume, true);
+      this.#rest();
       this.#ctx.addEventListener('statechange', () => {
         // A call or a locked screen can take the audio away. Stop cleanly, ready to play again.
         if (this.playing && this.#ctx.state !== 'running') this.stop();
       });
       this.#worker = new Worker(new URL('./clock-worker.js', import.meta.url));
       this.#worker.onmessage = () => this.#wake();
+      this.#freeze();
     }
     return this.#ctx.state === 'running' ? Promise.resolve() : this.#ctx.resume();
   }
@@ -45,12 +61,44 @@ export class Engine extends EventTarget {
   /** Call from a click so later sounds are allowed, on iPhones in particular. */
   unlock() { this.#open().catch(() => {}); }
 
+  /** Play a version of the project that may not be committed yet, such as a slider being moved. */
+  hear(project) {
+    this.#project = project;
+    if (!this.#performer) return;
+    this.#performer.mixer.update(project);
+    if (!this.playing) this.#rest();
+  }
+
+  /** While stopped, curves sit at their value under the playhead. */
+  #rest() {
+    this.#performer?.mixer.startCurves(this.#project, this.startTick, this.#ctx.currentTime, true);
+  }
+
+  #freeze() {
+    clearTimeout(this.#freezeTimer);
+    if (!this.#ctx) return;
+    this.#freezeTimer = setTimeout(async () => {
+      const waiting = this.#project.tracks.some((t) => t.frozen);
+      this.freezing = waiting;
+      this.dispatchEvent(new Event('freeze'));
+      const done = await this.#clips.prepare(this.#store.project, this.#ctx.sampleRate).catch(() => true);
+      if (!done) return;
+      this.freezing = false;
+      this.dispatchEvent(new Event('freeze'));
+    }, FREEZE_DELAY);
+  }
+
   async play(fromTick = this.startTick) {
     await this.#open();
-    if (this.playing) this.#performer.silence(this.#ctx.currentTime);
-    this.#frontier = fromTick;
-    this.#bpm = this.#store.project.bpm;
-    this.#anchors = [{ tick: fromTick, time: this.#ctx.currentTime + START_DELAY, bpm: this.#bpm }];
+    const now = this.#ctx.currentTime;
+    if (this.playing) this.#performer.silence(now);
+    const from = fromTick < this.#lastTick() ? fromTick : 0;
+    const time = now + START_DELAY;
+    this.#frontier = from;
+    this.#anchors = [{ tick: from, time, bpm: this.#project.bpm }];
+    this.#endsAt = Infinity;
+    this.#health = null;
+    this.#performer.enter(this.#project, from, time, { limit: this.#limit().tick, clear: true });
     this.playing = true;
     this.#worker.postMessage('start');
     this.#wake();
@@ -62,64 +110,101 @@ export class Engine extends EventTarget {
     this.playing = false;
     this.#worker.postMessage('stop');
     this.#performer.silence(this.#ctx.currentTime);
+    this.#rest();
     this.dispatchEvent(new Event('state'));
   }
 
-  #timeAt(tick) {
-    const a = this.#anchors.at(-1);
-    return a.time + (tick - a.tick) * secondsPerTick(a.bpm);
+  #lastTick() {
+    const { loop } = this.#project;
+    return Math.max(songEnd(this.#project) || BAR, loop.on ? loop.start + loop.length : 0);
   }
 
-  #anchor(time) {
-    this.#anchors.push({ tick: this.#frontier, time, bpm: this.#bpm });
-    if (this.#anchors.length > 8) this.#anchors.shift();
+  /** Where the music next jumps back or ends. */
+  #limit() {
+    const { loop } = this.#project;
+    const loopEnd = loop.start + loop.length;
+    if (loop.on && this.#frontier < loopEnd) return { tick: loopEnd, jumps: true };
+    return { tick: songEnd(this.#project) || BAR, jumps: false };
+  }
+
+  #timeAt = (tick) => {
+    const a = this.#anchors.at(-1);
+    return a.time + (tick - a.tick) * secondsPerTick(a.bpm);
+  };
+
+  #anchor(tick, time) {
+    this.#anchors.push({ tick, time, bpm: this.#project.bpm });
+    if (this.#anchors.length > 12) this.#anchors.shift();
   }
 
   #wake() {
     if (!this.playing) return;
-    const { project } = this.#store;
+    const project = this.#project;
     const now = this.#ctx.currentTime;
-
-    if (project.bpm !== this.#bpm) {
-      const time = this.#timeAt(this.#frontier);
-      this.#bpm = project.bpm;
-      this.#anchor(time);
+    if (now > this.#endsAt) {
+      this.stop();
+      return;
     }
+    if (this.#endsAt < Infinity) return;
+    this.#checkHealth(now);
+
+    if (project.bpm !== this.#anchors.at(-1).bpm) this.#anchor(this.#frontier, this.#timeAt(this.#frontier));
     // If the device stalled, carry on from now instead of rushing to catch up.
-    if (this.#timeAt(this.#frontier) < now) {
-      this.lateWakes++;
-      this.#anchor(now + 0.02);
-    }
+    if (this.#timeAt(this.#frontier) < now) this.#anchor(this.#frontier, now + 0.02);
 
-    const a = this.#anchors.at(-1);
-    const to = Math.ceil(a.tick + (now + LOOKAHEAD - a.time) / secondsPerTick(a.bpm));
-    if (to <= this.#frontier) return;
-    this.#performer.schedule(project, this.#frontier, to, (tick) => this.#timeAt(tick));
-    this.#frontier = to;
+    for (let guard = 0; guard < 64; guard++) {
+      const limit = this.#limit();
+      if (this.#frontier >= limit.tick) {
+        this.#endsAt = this.#timeAt(this.#frontier) + 0.4; // let the last notes ring
+        return;
+      }
+      const a = this.#anchors.at(-1);
+      const to = Math.min(limit.tick, Math.ceil(a.tick + (now + LOOKAHEAD - a.time) / secondsPerTick(a.bpm)));
+      if (to <= this.#frontier) return;
+      this.#performer.schedule(project, this.#frontier, to, this.#timeAt, { limit: limit.jumps ? limit.tick : Infinity });
+      this.#frontier = to;
+      if (limit.jumps && to === limit.tick) {
+        const time = this.#timeAt(to);
+        this.#frontier = project.loop.start;
+        this.#anchor(project.loop.start, time);
+        this.#performer.enter(project, project.loop.start, time, { limit: limit.tick });
+      }
+    }
   }
 
-  /** The tick being heard right now, within the loop. */
+  /** The audio clock falls behind real time when the device can't keep up. */
+  #checkHealth(now) {
+    const wall = performance.now() / 1000;
+    this.#health ??= { wall, now };
+    if (wall - this.#health.wall < 3) return;
+    const lost = wall - this.#health.wall - (now - this.#health.now);
+    this.#health = { wall, now };
+    if (lost > STRUGGLE) this.dispatchEvent(new Event('struggle'));
+  }
+
+  /** The song tick being heard right now. */
   get position() {
-    const { length } = this.#store.project.loop;
-    if (!this.playing) return this.startTick % length;
+    if (!this.playing) return this.startTick;
     const heard = this.#ctx.currentTime - (this.#ctx.outputLatency || this.#ctx.baseLatency || 0);
     const a = this.#anchors.findLast((x) => x.time <= heard) ?? this.#anchors[0];
-    const tick = a.tick + Math.max(0, heard - a.time) / secondsPerTick(a.bpm);
-    return tick % length;
+    return a.tick + Math.max(0, heard - a.time) / secondsPerTick(a.bpm);
   }
 
   seek(tick) {
     this.startTick = tick;
     if (this.playing) this.play(tick);
-    else this.dispatchEvent(new Event('state'));
+    else {
+      this.#rest();
+      this.dispatchEvent(new Event('state'));
+    }
   }
 
   /** Let the person hear a note they just touched. */
-  async preview(track, pitch, velocity = 0.85) {
+  async preview(track, pitch, { velocity = 0.85, seconds = 0.22 } = {}) {
     const asked = performance.now();
     await this.#open();
     if (performance.now() - asked > 300) return; // too late to belong to the touch
-    this.#performer.playNote(track, { pitch, velocity }, this.#ctx.currentTime + 0.005, 0.22);
+    this.#performer.playNote(track, { pitch, velocity }, this.#ctx.currentTime + 0.005, seconds);
   }
 
   setVolume(volume) {
@@ -127,7 +212,6 @@ export class Engine extends EventTarget {
     this.#performer?.mixer.setListening(volume);
   }
 
-  previewVolume(trackId, volume) {
-    this.#performer?.mixer.previewVolume(trackId, volume);
-  }
+  /** Meter level of a track. */
+  level(trackId) { return this.playing ? this.#performer.mixer.level(trackId) : 0; }
 }

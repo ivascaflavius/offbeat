@@ -1,13 +1,13 @@
 // Notes on a grid: tap to add, drag to move, drag the right edge to resize.
-import { BAR, BEAT, STEP, clamp, getNotes } from '../state/project.js';
-import { INSTRUMENTS } from '../../data/instruments.js';
+import { BAR, BEAT, STEP, clamp } from '../state/project.js';
+import { INSTRUMENTS, TRANSITIONS } from '../../data/instruments.js';
 import { isInKey, isRoot, noteName } from '../music/scales.js';
-import { GridView, RULER } from './grid-view.js';
+import { PatternView } from './pattern-view.js';
 
 const EDGE = 12;
 const MIN_HIT = 40;
 
-export class PianoRoll extends GridView {
+export class PianoRoll extends PatternView {
   rows = [];
   selected = new Set();
   selecting = false;
@@ -19,26 +19,39 @@ export class PianoRoll extends GridView {
   layout() { this.rowHeight = this.coarse ? 36 : 26; }
   home() { this.#showNotes(); }
 
+  get isFx() { return INSTRUMENTS[this.track.instrument].kind === 'fx'; }
+
   onTrack() {
     this.select([]);
-    this.#length = INSTRUMENTS[this.track.instrument].range[0] < 45 ? STEP * 2 : STEP;
+    const { range } = INSTRUMENTS[this.track.instrument];
+    this.gutter = this.isFx ? 104 : 56;
+    this.#length = this.isFx ? BAR : range?.[0] < 45 ? STEP * 2 : STEP;
     this.refresh();
     this.#showNotes();
   }
 
   /** Rebuild the rows, then keep only selected notes that still exist. */
   refresh() {
-    if (!this.trackId || this.track.instrument === 'trance-kit') return;
+    if (!this.ready || INSTRUMENTS[this.track.instrument].kind === 'drums') return;
+    if (this.isFx) {
+      this.rows = TRANSITIONS.map((t) => t.pitch);
+      this.#keepSelection();
+      return;
+    }
     const [low, high] = INSTRUMENTS[this.track.instrument].range;
     const { key } = this.store.project;
     // Notes outside the key keep their row, so nothing that sounds is ever hidden.
     const used = new Set(this.notes.map((n) => n.pitch));
-    const middle = this.w && this.rows[this.rowAt(RULER + this.viewHeight / 2)];
+    const middle = this.w && this.rows[this.rowAt(this.ruler + this.viewHeight / 2)];
     this.rows = [];
     for (let p = Math.max(high, ...used); p >= Math.min(low, ...used); p--) {
       if (!this.inKey || isInKey(p, key) || used.has(p)) this.rows.push(p);
     }
     if (middle) this.#center(middle);
+    this.#keepSelection();
+  }
+
+  #keepSelection() {
     const present = new Set(this.notes);
     if ([...this.selected].some((n) => !present.has(n))) {
       this.select([...this.selected].filter((n) => present.has(n)));
@@ -56,8 +69,12 @@ export class PianoRoll extends GridView {
   }
 
   #showNotes() {
-    if (!this.w || !this.trackId || !this.rows.length) return;
+    if (!this.w || !this.ready || !this.rows.length) return;
     const pitches = this.notes.map((n) => n.pitch);
+    if (this.isFx) {
+      this.scrollY = 0;
+      return;
+    }
     this.#center(pitches.length
       ? (Math.min(...pitches) + Math.max(...pitches)) / 2
       : INSTRUMENTS[this.track.instrument].home);
@@ -70,7 +87,7 @@ export class PianoRoll extends GridView {
 
   /* ---------- gestures ---------- */
 
-  get snap() { return this.stepWidth >= 60 ? STEP / 2 : STEP; }
+  get snap() { return this.stepWidth >= 60 ? STEP / 2 : this.stepWidth < 8 ? BEAT : STEP; }
 
   #box(n) {
     const row = this.#row(n.pitch);
@@ -111,8 +128,8 @@ export class PianoRoll extends GridView {
     } else {
       const pitch = this.rows[this.rowAt(p.y)];
       const start = Math.floor(this.tickAt(p.x) / this.snap) * this.snap;
-      if (start < 0 || start >= this.loop) return;
-      const note = { pitch, start, length: Math.min(this.#length, this.loop - start), velocity: 0.85 };
+      if (start < 0 || start >= this.length) return;
+      const note = { pitch, start, length: Math.min(this.#length, this.length - start), velocity: 0.85 };
       this.#gesture = { type: 'add', before, note };
       this.draft = [...before, note];
       this.#sound(pitch, note.velocity);
@@ -128,11 +145,11 @@ export class PianoRoll extends GridView {
 
     if (g.type === 'add') {
       const end = Math.ceil(this.tickAt(p.x) / snap) * snap;
-      const note = { ...g.note, length: clamp(end - g.note.start, snap, this.loop - g.note.start) };
+      const note = { ...g.note, length: clamp(end - g.note.start, snap, this.length - g.note.start) };
       this.draft = [...g.before, note];
       g.added = note;
     } else if (g.type === 'resize') {
-      this.#replace(g, (n) => ({ ...n, length: clamp(n.length + dx, Math.min(snap, n.length), this.loop - n.start) }));
+      this.#replace(g, (n) => ({ ...n, length: clamp(n.length + dx, Math.min(snap, n.length), this.length - n.start) }));
       g.resized = true;
     } else if (g.type === 'move') {
       const group = [...g.group];
@@ -140,7 +157,7 @@ export class PianoRoll extends GridView {
       const by = clamp(this.rowAt(p.y) - this.rowAt(this.start.y),
         -Math.min(...rows), this.rows.length - 1 - Math.max(...rows));
       const shift = clamp(dx, -Math.min(...group.map((n) => n.start)),
-        this.loop - Math.max(...group.map((n) => n.start + n.length)));
+        this.length - Math.max(...group.map((n) => n.start + n.length)));
       this.#replace(g, (n) => ({ ...n, start: n.start + shift, pitch: this.rows[this.#row(n.pitch) + by] }));
       const pitch = this.rows[this.#row(g.grabbed.pitch) + by];
       if (pitch !== (g.heard ?? g.grabbed.pitch)) this.#sound(pitch, g.grabbed.velocity);
@@ -208,13 +225,13 @@ export class PianoRoll extends GridView {
     this.onSelect?.();
   }
 
-  press(row) { this.engine.preview(this.track, this.rows[row]); }
+  press(row) { this.engine.preview(this.track, this.rows[row], { seconds: this.isFx ? 1.2 : 0.22 }); }
   #sound(pitch, velocity) {
-    if (!this.engine.playing) this.engine.preview(this.track, pitch, velocity);
+    if (!this.engine.playing) this.engine.preview(this.track, pitch, { velocity, seconds: this.isFx ? 1.2 : 0.22 });
   }
 
   cursor(p) {
-    if (p.y < RULER || p.x < this.gutter) return super.cursor(p);
+    if (p.y < this.ruler || p.x < this.gutter) return super.cursor(p);
     const hit = this.#hit(p);
     if (hit) return hit.edge ? 'ew-resize' : 'move';
     return this.selecting ? 'crosshair' : 'cell';
@@ -244,10 +261,10 @@ export class PianoRoll extends GridView {
   #place(notes, shift) {
     const fresh = notes
       .map((n) => ({ ...n, start: n.start + shift }))
-      .filter((n) => n.start < this.loop)
-      .map((n) => ({ ...n, length: Math.min(n.length, this.loop - n.start) }));
+      .filter((n) => n.start < this.length)
+      .map((n) => ({ ...n, length: Math.min(n.length, this.length - n.start) }));
     if (!fresh.length) return false;
-    const old = getNotes(this.store.project, this.trackId);
+    const old = this.pattern.notes;
     this.selected = new Set(fresh);
     this.#commitSelected([...old, ...fresh]);
     const first = Math.min(...fresh.map((n) => n.start));
@@ -265,20 +282,21 @@ export class PianoRoll extends GridView {
     const changed = new Map([...this.selected].map((n) => [n, { ...n, velocity }]));
     const notes = this.notes.map((n) => changed.get(n) ?? n);
     this.selected = new Set(changed.values());
-    this.#commitSelected(notes, { mergeKey: `velocity-${this.trackId}` });
+    this.#commitSelected(notes, { mergeKey: `velocity-${this.patternId}` });
   }
 
   /* ---------- drawing ---------- */
 
   drawCells(g, c) {
     const { key } = this.store.project;
+    const root = (pitch) => !this.isFx && isRoot(pitch, key);
     this.rows.forEach((pitch, row) => {
       const y = this.y(row);
-      if (y > this.h || y + this.rowHeight < RULER) return;
-      if (isRoot(pitch, key)) {
+      if (y > this.h || y + this.rowHeight < this.ruler) return;
+      if (root(pitch)) {
         g.fillStyle = c.raised;
         g.fillRect(this.gutter, y, this.w, this.rowHeight);
-      } else if (!isInKey(pitch, key)) {
+      } else if (!this.isFx && !isInKey(pitch, key)) {
         g.fillStyle = c.black;
         g.fillRect(this.gutter, y, this.w, this.rowHeight);
       }
@@ -312,7 +330,8 @@ export class PianoRoll extends GridView {
     }
 
     g.fillStyle = c.panel;
-    g.fillRect(0, RULER, this.gutter, this.h);
-    this.rows.forEach((pitch, row) => this.label(g, c, row, noteName(pitch), isRoot(pitch, key)));
+    g.fillRect(0, this.ruler, this.gutter, this.h);
+    this.rows.forEach((pitch, row) => this.label(g, c, row,
+      this.isFx ? TRANSITIONS[row].name : noteName(pitch), root(pitch)));
   }
 }

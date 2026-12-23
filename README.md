@@ -6,13 +6,18 @@ Make trance loops in the browser, even if you have never made music before. Offb
 
 ## What works now
 
-This is phase 1 of the [build spec](spec/offbeat-spec.md): one loop of 1, 2, 4 or 8 bars.
+Phases 1 and 2 of the [build spec](spec/offbeat-spec.md):
 
-- Five tracks: drums, offbeat bass, pluck, pad and a supersaw lead
-- Beat grid and piano roll for touch and mouse
-- Master volume, undo, autosave and WAV export
+- **Notes:** beat grid and piano roll for touch and mouse, with scale lock
+- **Song:** a timeline of blocks that share patterns, named sections, a loop region, up to 16 tracks and 256 bars
+- **Sound:** eight plainly explained controls for each synth, and Freeze for slower devices
+- **Curves:** filter, volume, reverb and echo that change through the song
+- **Mixer:** volume, pan, mute, solo and level meters
+- **Transitions:** risers, snare rolls, reverse crashes, impacts and downlifters
+- **Files:** autosave, several songs, project files, and WAV export of a loop or the whole song
+- **Sample song:** "Long Way Up", a complete trance track to take apart
 
-The timeline, mixer, lessons and DAW export come in later phases.
+It opens in a Simple view. **More** shows everything. The lessons, the rhythm trainer and the hand-over to a DAW come in later phases.
 
 ## Run it locally
 
@@ -28,10 +33,11 @@ Then open http://localhost:8000. The automatic checks are at http://localhost:80
 
 | Folder | Contents |
 | --- | --- |
-| `data/` | Instrument settings and the starter loop. Change the sounds here. |
-| `js/state/` | Project format, undo, autosave |
-| `js/audio/` | Synth, drums, mixer, playback and rendering |
-| `js/editor/` | Beat grid, piano roll and track lanes |
+| `data/` | Instrument settings, the starter loop and the sample song. Change the sounds here. |
+| `js/state/` | Project format, arranging, undo, autosave |
+| `js/audio/` | Synth, drums, transitions, mixer, playback, rendering and Freeze |
+| `js/editor/` | Timeline, beat grid, piano roll and curves |
+| `js/ui/` | Panels and dialogs |
 | `js/export/` | WAV files |
 | `tests/` | Checks that run in the browser |
 

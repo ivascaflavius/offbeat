@@ -1,83 +1,153 @@
-// Start-up, screens, and the buttons around the editors.
+// Start-up, screens, and the wiring between the project, the sound and the editors.
 import { INSTRUMENTS } from '../data/instruments.js';
-import { demoProject, emptyProject } from '../data/demo.js';
 import {
-  BAR, BEAT, BPM_MAX, BPM_MIN, LOOP_BARS, checkProject, clamp, getNotes, getTrack,
-  secondsPerTick, withBarRepeated, withLoopBars, withTrack,
+  BAR, BEAT, BPM_MAX, BPM_MIN, CURVES, clamp, getCurve, getPattern, getTrack, songEnd, trackBlocks,
+  withBarRepeated, withTrack,
 } from './state/project.js';
+import {
+  addTrack, deleteSection, duplicateSection, makeUnique, moveSection, removeTrack, withPatternBars, withSection, withoutMarker,
+} from './state/arrange.js';
 import { Store } from './state/store.js';
-import { autosave, loadCurrent } from './state/storage.js';
+import { Autosave, loadLastSong } from './state/storage.js';
 import { NOTE_NAMES, changeKey } from './music/scales.js';
 import { Engine } from './audio/engine.js';
-import { renderLoop } from './audio/render.js';
-import { download, encodeWav, fileName } from './export/wav.js';
 import { BeatGrid } from './editor/beat-grid.js';
 import { PianoRoll } from './editor/piano-roll.js';
-import { Lanes } from './editor/lanes.js';
+import { Timeline } from './editor/timeline.js';
+import { CurveEditor } from './editor/curves.js';
 import { drawRing } from './editor/ring.js';
+import { $, make, press, segments, toast } from './ui/dom.js';
+import { SoundPanel } from './ui/sound-panel.js';
+import { MixerPanel } from './ui/mixer-panel.js';
+import { firstSong, setUpSongs } from './ui/songs.js';
+import { setUpExporter } from './ui/exporter.js';
 
-const $ = (id) => document.getElementById(id);
-const press = (button, on) => button.setAttribute('aria-pressed', on);
+const remember = (key, value) => { try { localStorage.setItem(key, value); } catch { /* storage is off */ } };
+const recall = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
 
-let toastTimer = 0;
-function toast(message) {
-  $('toast').textContent = message;
-  $('toast').classList.add('show');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => $('toast').classList.remove('show'), 3500);
-}
-
-async function openSaved() {
-  try {
-    const saved = await loadCurrent();
-    return saved ? checkProject(saved, INSTRUMENTS) : null;
-  } catch {
-    return null;
-  }
-}
-
-const saved = await openSaved();
-const store = new Store(saved ?? checkProject(demoProject(), INSTRUMENTS));
+const first = await firstSong(loadLastSong);
+const store = new Store(first.project);
+const saver = new Autosave(store, (ok) => {
+  if (!ok) toast('This browser is not saving your work. Save a project file before you leave.');
+});
+if (first.id) saver.id = first.id;
 const engine = new Engine(store);
-const grid = new BeatGrid($('grid'), { store, engine });
-const roll = new PianoRoll($('roll'), { store, engine });
+
+const grid = new BeatGrid($('grid'), { store, engine, playhead: $('notes-head') });
+const roll = new PianoRoll($('roll'), { store, engine, playhead: $('notes-head') });
+const timeline = new Timeline($('timeline'), $('heads'), { store, engine, playhead: $('timeline-head') });
+const curve = new CurveEditor($('curve'), { store, engine, timeline, playhead: $('curve-head') });
+const sound = new SoundPanel($('sound'), { store, engine, onTrackMenu: openTrackMenu });
+const mixer = new MixerPanel($('mixer'), { store, engine });
 let editor = grid;
-const lanes = new Lanes($('lanes'), { store, engine, onOpen: openTrack });
+let tab = 'notes';
 
-/* ---------- choosing a track ---------- */
+/* ---------- what is open ---------- */
 
-function openTrack(id, tick) {
-  const preset = INSTRUMENTS[getTrack(store.project, id).instrument];
+const current = { trackId: null, blockId: null, patternId: null };
+const warned = new Set();
+
+/** Open a track, at one of its blocks, optionally with a moment of the pattern in view. */
+function openTrack(trackId, blockId, tick) {
+  const { project } = store;
+  const track = getTrack(project, trackId) ?? project.tracks[0];
+  const blocks = trackBlocks(project, track.id).sort((a, b) => a.start - b.start);
+  const at = engine.position;
+  const block = blocks.find((b) => b.id === blockId)
+    ?? blocks.find((b) => at >= b.start && at < b.start + b.length) ?? blocks[0];
+  const patternId = block?.pattern ?? project.patterns.find((p) => p.track === track.id).id;
+  Object.assign(current, { trackId: track.id, blockId: block?.id ?? null, patternId });
+
+  const preset = INSTRUMENTS[track.instrument];
   const isDrums = preset.kind === 'drums';
-  const changed = editor.trackId !== id;
   const from = editor.scrollX;
+  const before = editor.patternId;
   editor = isDrums ? grid : roll;
   $('grid').hidden = !isDrums;
   $('roll').hidden = isDrums;
   $('tool-soft').hidden = !isDrums;
-  $('tool-select').hidden = $('tool-key').hidden = isDrums;
-  document.querySelector('.editor').style.setProperty('--color', preset.color);
-  if (changed) {
-    editor.show(id);
-    editor.scrollX = from;
-    editor.limit();
-  }
-  if (tick !== undefined) editor.showTick(tick);
+  $('tool-select').hidden = isDrums;
+  $('tool-key').hidden = preset.kind !== 'synth';
+  $('panel').style.setProperty('--color', preset.color);
+  editor.show(track.id, patternId, current.blockId);
+  if (before !== patternId) editor.scrollX = from;
+  if (tick !== undefined && editor.w) editor.showTick(tick);
+  timeline.current = current;
+  timeline.currentPattern = patternId;
+  timeline.showTrack(track.id);
+  curve.show(track.id);
+  sound.show(track.id);
+  editor.limit();
   editor.changed();
   syncTools();
 }
 
-function showView() {
-  lanes.draw({ trackId: editor.trackId, from: editor.scrollX, to: editor.scrollX + editor.visibleTicks });
+function setTab(next) {
+  tab = next;
+  $('studio').dataset.tab = tab;
+  for (const button of $('tabs').querySelectorAll('[data-tab]')) press(button, button.dataset.tab === tab);
+  timeline.setOpen(tab === 'song');
+  timeline.window = null;
+  sync();
 }
-grid.onView = roll.onView = showView;
+$('tabs').addEventListener('click', (e) => {
+  const button = e.target.closest('[data-tab]');
+  if (button) setTab(button.dataset.tab);
+});
+
+function setView(view) {
+  remember('offbeat-view', view);
+  $('studio').classList.toggle('simple', view === 'simple');
+  document.body.dataset.view = view;
+  $('more').hidden = view === 'full';
+  markView(view);
+  if (view === 'simple' && (tab === 'sound' || tab === 'curves')) setTab('notes');
+}
+const markView = segments($('views'), [['simple', 'Simple'], ['full', 'Full']], setView);
+$('more').addEventListener('click', () => {
+  setView('full');
+  toast('Sound and Curves are open. Go back to Simple in the song menu.');
+});
+
+grid.onView = roll.onView = () => {
+  timeline.window = tab === 'notes' ? { from: editor.scrollX, to: editor.scrollX + editor.visibleTicks } : null;
+  timeline.draw();
+};
+timeline.onView = () => { if (tab === 'curves') curve.draw(); };
+timeline.onTrack = (id) => openTrack(id);
+timeline.onOpen = (trackId, blockId, tick) => openTrack(trackId, blockId, tab === 'notes' ? tick : undefined);
+timeline.onMute = (id) => store.commit(withTrack(store.project, id, { mute: !getTrack(store.project, id).mute }));
+timeline.onSelect = () => syncTools();
+timeline.onSection = (section) => openSection(section);
+roll.onSelect = () => { if (editor === roll) syncTools(); };
+curve.onPick = () => syncTools();
+
+// Editing a shared pattern changes every copy. Say so once, with a way out.
+grid.onEdit = roll.onEdit = () => {
+  const { patternId, blockId } = current;
+  const uses = store.project.blocks.filter((b) => b.pattern === patternId).length;
+  if (uses < 2 || warned.has(patternId)) return;
+  warned.add(patternId);
+  toast(`This pattern plays in ${uses} places. They all change together.`, {
+    label: 'Only here',
+    run: () => {
+      // Take back the shared edit, then make it again on a copy.
+      const edited = getPattern(store.project, patternId).notes;
+      store.undo();
+      const unique = makeUnique(store.project, new Set([blockId]));
+      const copy = unique.blocks.find((b) => b.id === blockId).pattern;
+      store.commit({ ...unique, patterns: unique.patterns.map((p) => (p.id === copy ? { ...p, notes: edited } : p)) });
+      openTrack(current.trackId, blockId);
+    },
+  });
+};
 
 /* ---------- keeping the controls in step with the project ---------- */
 
 function syncTools() {
-  const track = getTrack(store.project, editor.trackId);
-  if (document.activeElement !== $('volume')) $('volume').value = track.volume;
-  $('volume').setAttribute('aria-label', `${track.name} volume`);
+  const { project } = store;
+  const pattern = getPattern(project, current.patternId);
+  if (!pattern) return;
   const picked = editor === roll && (roll.selected.size > 0 || (roll.selecting && roll.clipboard));
   $('selection').hidden = !picked;
   $('tools').hidden = Boolean(picked);
@@ -87,22 +157,43 @@ function syncTools() {
   press($('tool-select'), roll.selecting);
   press($('tool-key'), roll.inKey);
   press($('tool-soft'), grid.soft);
-  $('tool-repeat').disabled = store.project.loop.length === BAR;
+  $('tool-repeat').disabled = pattern.length <= BAR;
+  $('pattern-bars').value = pattern.length / BAR;
+
+  $('block-tools').hidden = !timeline.selected.size;
+  $('song-tools').hidden = timeline.selected.size > 0;
+  press($('song-select'), timeline.selecting);
+  $('song-paste').disabled = !timeline.clipboard;
+  $('block-edit').disabled = timeline.selected.size !== 1;
+
+  markParam(curve.param);
+  const drawn = getCurve(project, current.trackId, curve.param);
+  $('curve-delete').disabled = curve.picked === null || !drawn?.points.some((p) => p.tick === curve.picked);
+  $('curve-clear').disabled = !drawn;
 }
-roll.onSelect = () => { if (editor === roll) syncTools(); };
 
 function sync() {
-  if (!editor.trackId) return; // still on the home screen
   const { project } = store;
+  if (!current.trackId) return; // still on the home screen
+  const block = project.blocks.find((b) => b.id === current.blockId);
+  const stale = !getTrack(project, current.trackId) || !getPattern(project, current.patternId)
+    || (block ? block.pattern !== current.patternId || block.track !== current.trackId : current.blockId !== null);
+  if (stale) openTrack(current.trackId, current.blockId);
+
   $('title').textContent = project.title;
   document.title = `${project.title} - Offbeat`;
   $('undo').disabled = !store.canUndo;
   $('redo').disabled = !store.canRedo;
   if (document.activeElement !== $('bpm')) $('bpm').value = project.bpm;
-  if (engine.startTick >= project.loop.length) engine.startTick = 0;
+  press($('loop'), project.loop.on);
+  if (!engine.playing && engine.startTick >= Math.max(songEnd(project), BAR)) engine.startTick = 0;
+  timeline.refresh();
   roll.refresh();
   editor.limit();
   editor.changed();
+  if (tab === 'curves') curve.draw();
+  sound.sync();
+  mixer.sync();
   syncTools();
 }
 store.addEventListener('change', sync);
@@ -113,17 +204,28 @@ const play = () => engine.play().catch(() => toast('Your browser blocked the sou
 $('play').addEventListener('click', () => (engine.playing ? engine.stop() : play()));
 
 const dots = [...$('beats').children];
+let framing = false;
 function frame() {
   const beat = Math.floor((engine.position % BAR) / BEAT);
   dots.forEach((dot, i) => dot.classList.toggle('on', engine.playing && i === beat));
-  lanes.movePlayhead();
-  editor.draw();
-  if (engine.playing) requestAnimationFrame(frame);
+  const before = timeline.scrollX;
+  timeline.follow();
+  if (timeline.scrollX !== before) timeline.changed();
+  timeline.movePlayhead();
+  if (tab === 'notes') editor.movePlayhead();
+  if (tab === 'curves') curve.movePlayhead();
+  if (tab === 'mixer') mixer.meter();
+  framing = engine.playing;
+  if (framing) requestAnimationFrame(frame);
 }
 engine.addEventListener('state', () => {
   $('studio').classList.toggle('playing', engine.playing);
   $('play').setAttribute('aria-label', engine.playing ? 'Stop' : 'Play');
-  requestAnimationFrame(frame);
+  if (!framing) {
+    framing = true;
+    requestAnimationFrame(frame);
+  }
+  if (!engine.playing) setTimeout(() => mixer.meter(), 60);
 });
 
 // On phones, leaving the page stops the music. On a computer it keeps going in the background.
@@ -131,17 +233,43 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && matchMedia('(pointer: coarse)').matches) engine.stop();
 });
 
+let offeredFreeze = false;
+engine.addEventListener('struggle', () => {
+  if (offeredFreeze) return;
+  // The track with the most voices to play is the one worth freezing.
+  const { project } = store;
+  const cost = (t) => project.patterns.filter((p) => p.track === t.id)
+    .reduce((sum, p) => sum + (p.notes.reduce((a, n) => a + n.length, 0) / p.length) * INSTRUMENTS[t.instrument].saws, 0);
+  const [heavy] = project.tracks
+    .filter((t) => !t.frozen && !t.mute && INSTRUMENTS[t.instrument].kind === 'synth')
+    .sort((a, b) => cost(b) - cost(a));
+  if (!heavy) return;
+  offeredFreeze = true;
+  toast(`This device is falling behind. Freezing ${heavy.name} makes the song lighter to play.`, {
+    label: 'Freeze it',
+    run: () => {
+      store.commit(withTrack(store.project, heavy.id, { frozen: true }));
+      offeredFreeze = false;
+    },
+  });
+});
+
+$('loop').addEventListener('click', () => {
+  const { loop } = store.project;
+  store.commit({ ...store.project, loop: { ...loop, on: !loop.on } });
+  toast(loop.on ? 'Loop off. The song plays to its end.' : `Loop on, from bar ${loop.start / BAR + 1}.`);
+});
+function loopRange({ start, length }) {
+  store.commit({ ...store.project, loop: { start, length, on: true } });
+  engine.seek(start);
+}
+
 // Master volume belongs to the device, so it is remembered here and not in the project.
-const VOLUME_KEY = 'offbeat-master-volume';
-try {
-  const kept = localStorage.getItem(VOLUME_KEY);
-  if (kept !== null && Number(kept) >= 0 && Number(kept) <= 1) engine.volume = Number(kept);
-} catch { /* storage is off: use the default */ }
+const kept = recall('offbeat-master-volume');
+if (kept !== null && Number(kept) >= 0 && Number(kept) <= 1) engine.volume = Number(kept);
 $('master').value = engine.volume;
 $('master').addEventListener('input', () => engine.setVolume(Number($('master').value)));
-$('master').addEventListener('change', () => {
-  try { localStorage.setItem(VOLUME_KEY, $('master').value); } catch { /* not remembered */ }
-});
+$('master').addEventListener('change', () => remember('offbeat-master-volume', $('master').value));
 
 function setTempo(bpm) {
   const next = Math.round(clamp(bpm, BPM_MIN, BPM_MAX));
@@ -155,11 +283,127 @@ $('bpm').addEventListener('change', () => {
   $('bpm').value = store.project.bpm;
 });
 $('bpm').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('bpm').blur(); });
-
-/* ---------- editing tools ---------- */
-
 $('undo').addEventListener('click', () => store.undo());
 $('redo').addEventListener('click', () => store.redo());
+
+/* ---------- song tools ---------- */
+
+$('song-in').addEventListener('click', () => timeline.zoom(1.5));
+$('song-out').addEventListener('click', () => timeline.zoom(1 / 1.5));
+$('song-select').addEventListener('click', () => {
+  timeline.selecting = !timeline.selecting;
+  if (timeline.selecting) toast('Drag a box around blocks, or tap them.');
+  syncTools();
+});
+$('song-paste').addEventListener('click', () => { if (!timeline.paste()) toast('There is no room at the playhead.'); });
+$('song-section').addEventListener('click', () => {
+  const start = timeline.playheadBar;
+  openSection(store.project.sections.find((s) => s.start === start) ?? { start, name: '', fresh: true });
+});
+$('block-edit').addEventListener('click', () => setTab('notes'));
+$('block-duplicate').addEventListener('click', () => timeline.duplicate());
+$('block-copy').addEventListener('click', () => {
+  timeline.copy();
+  timeline.selecting = false;
+  timeline.select([]);
+  timeline.draw();
+  toast('Copied. Tap the bar numbers to move the playhead, then paste.');
+});
+$('block-loop').addEventListener('click', () => loopRange(timeline.selectedRange));
+$('block-split').addEventListener('click', () => { if (!timeline.split()) toast('This block is too short to split.'); });
+$('block-unique').addEventListener('click', () => {
+  toast(timeline.unique() ? 'These blocks have their own notes now.' : 'No other block uses these notes, so they are already unique.');
+});
+$('block-delete').addEventListener('click', () => timeline.remove());
+$('block-done').addEventListener('click', () => {
+  timeline.selecting = false;
+  timeline.select([]);
+  timeline.draw();
+});
+
+/* ---------- sections ---------- */
+
+let section = null; // { start, name, fresh? }
+function openSection(next) {
+  section = { ...next };
+  $('section-title').textContent = `Section at bar ${section.start / BAR + 1}`;
+  $('section-name').value = section.name;
+  $('section-actions').hidden = Boolean(section.fresh);
+  $('section').showModal();
+}
+function nameSection(name) {
+  if (!name || name === section.name) return;
+  section.name = name;
+  store.commit(withSection(store.project, section.start, name), { mergeKey: `section-${section.start}` });
+}
+$('section-name').addEventListener('change', () => nameSection($('section-name').value.trim()));
+$('section-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') { $('section-name').blur(); $('section').close(); } });
+$('section-names').append(...['Intro', 'Groove', 'Breakdown', 'Build', 'Drop', 'Outro'].map((name) => make('button', {
+  textContent: name,
+  onclick: () => {
+    nameSection(name);
+    $('section').close();
+  },
+})));
+const onSection = (id, run) => $(id).addEventListener('click', () => {
+  $('section').close();
+  const next = run(store.project, section.start);
+  if (next) store.commit(next);
+  else toast('That would leave the song empty or longer than 256 bars.');
+});
+onSection('section-duplicate', duplicateSection);
+onSection('section-delete', deleteSection);
+onSection('section-unmark', withoutMarker);
+for (const [id, by] of [['section-earlier', -1], ['section-later', 1]]) {
+  $(id).addEventListener('click', () => {
+    $('section').close();
+    const next = moveSection(store.project, section.start, by);
+    if (next) store.commit(next);
+    else toast(by < 0 ? 'This is already the first section.' : 'This is already the last section.');
+  });
+}
+$('section-loop').addEventListener('click', () => {
+  $('section').close();
+  const { sections } = store.project;
+  const after = sections.find((s) => s.start > section.start)?.start ?? Math.max(songEnd(store.project), section.start + BAR);
+  loopRange({ start: section.start, length: after - section.start });
+});
+
+/* ---------- tracks ---------- */
+
+$('song-track').addEventListener('click', () => $('track-add').showModal());
+$('track-kinds').append(...Object.entries(INSTRUMENTS).map(([id, preset]) => make('button', {
+  onclick: () => {
+    $('track-add').close();
+    const added = addTrack(store.project, id);
+    if (!added) {
+      toast('A song can have up to 16 tracks.');
+      return;
+    }
+    store.commit(added.project);
+    openTrack(added.id);
+  },
+}, make('b', { textContent: preset.name }), make('small', { textContent: preset.about }))));
+
+function openTrackMenu(id) {
+  $('track-name').value = getTrack(store.project, id).name;
+  $('track-delete').disabled = store.project.tracks.length < 2;
+  $('track-edit').showModal();
+}
+$('track-name').addEventListener('change', () => {
+  const name = $('track-name').value.trim();
+  if (name) store.commit(withTrack(store.project, current.trackId, { name }));
+});
+$('track-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') { $('track-name').blur(); $('track-edit').close(); } });
+$('track-delete').addEventListener('click', () => {
+  $('track-edit').close();
+  const { name } = getTrack(store.project, current.trackId);
+  store.commit(removeTrack(store.project, current.trackId));
+  toast(`${name} deleted.`, { label: 'Undo', run: () => store.undo() });
+});
+
+/* ---------- note tools ---------- */
+
 $('zoom-in').addEventListener('click', () => editor.zoom(1.4));
 $('zoom-out').addEventListener('click', () => editor.zoom(1 / 1.4));
 $('tool-soft').addEventListener('click', () => { grid.soft = !grid.soft; syncTools(); });
@@ -178,13 +422,14 @@ $('tool-key').addEventListener('click', () => {
 $('tool-repeat').addEventListener('click', () => {
   const bar = editor.currentBar;
   roll.select([]);
-  store.commit(withBarRepeated(store.project, editor.trackId, bar));
-  toast(`Bar ${bar + 1} now repeats through the loop.`);
+  store.commit(withBarRepeated(store.project, current.patternId, bar));
+  toast(`Bar ${bar + 1} now repeats through the pattern.`);
 });
-$('volume').addEventListener('input', () => engine.previewVolume(editor.trackId, Number($('volume').value)));
-$('volume').addEventListener('change', () => {
-  store.commit(withTrack(store.project, editor.trackId, { volume: Number($('volume').value) }));
-  $('volume').blur();
+$('pattern-bars').addEventListener('change', () => {
+  const bars = Number($('pattern-bars').value);
+  const shorter = bars * BAR < getPattern(store.project, current.patternId).length;
+  store.commit(withPatternBars(store.project, current.patternId, bars));
+  toast(shorter ? 'The bars after that were removed. Undo brings them back.' : 'The notes repeat to fill the new bars.');
 });
 
 $('sel-copy').addEventListener('click', () => { roll.copy(); syncTools(); toast('Copied. Go to a bar, then paste.'); });
@@ -198,54 +443,40 @@ $('sel-done').addEventListener('click', () => {
 });
 $('velocity').addEventListener('input', () => roll.setVelocity(Number($('velocity').value)));
 
+/* ---------- curves ---------- */
+
+const PARAM_NAMES = { filter: 'Filter', volume: 'Volume', reverb: 'Reverb', echo: 'Echo' };
+const markParam = segments($('curve-params'), CURVES.map((p) => [p, PARAM_NAMES[p]]), (param) => {
+  curve.show(current.trackId, param);
+  syncTools();
+});
+$('curve-delete').addEventListener('click', () => curve.removePicked());
+$('curve-clear').addEventListener('click', () => curve.clear());
+
 /* ---------- menu ---------- */
 
-for (const dialog of document.querySelectorAll('dialog')) {
-  dialog.addEventListener('click', (e) => {
-    if (e.target === dialog || e.target.closest('[data-close]')) dialog.close();
-  });
-}
-
-function segments(root, values, onPick) {
-  for (const value of values) {
-    const button = Object.assign(document.createElement('button'), { type: 'button', textContent: value });
-    button.addEventListener('click', () => onPick(value));
-    root.append(button);
-  }
-  return (current) => [...root.children].forEach((b, i) => press(b, values[i] === current));
-}
-
-const markBars = segments($('bars'), LOOP_BARS, (bars) => {
-  const before = store.project.loop.length / BAR;
-  store.commit(withLoopBars(store.project, bars));
-  markBars(bars);
-  if (bars < before) toast('The extra bars were removed. Undo brings them back.');
-});
 $('key-root').append(...NOTE_NAMES.map((n) => new Option(n, n)));
-
 $('menu-open').addEventListener('click', () => {
   $('name').value = store.project.title;
   $('key-root').value = store.project.key.root;
   $('key-scale').value = store.project.key.scale;
-  markBars(store.project.loop.length / BAR);
   $('menu').showModal();
 });
 $('name').addEventListener('change', () => {
   const title = $('name').value.trim() || 'Untitled';
   if (title !== store.project.title) store.commit({ ...store.project, title });
 });
-$('name').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('menu').close(); });
+$('name').addEventListener('keydown', (e) => { if (e.key === 'Enter') { $('name').blur(); $('menu').close(); } });
 
 function setKey() {
-  const from = store.project.key;
+  const { project } = store;
+  const from = project.key;
   const key = { root: $('key-root').value, scale: $('key-scale').value };
   if (key.root === from.root && key.scale === from.scale) return;
-  const melodic = new Set(store.project.blocks
-    .filter((b) => INSTRUMENTS[getTrack(store.project, b.track).instrument].kind !== 'drums')
-    .map((b) => b.pattern));
+  const synths = new Set(project.tracks.filter((t) => INSTRUMENTS[t.instrument].kind === 'synth').map((t) => t.id));
   store.commit({
-    ...store.project, key,
-    patterns: store.project.patterns.map((p) => (melodic.has(p.id)
+    ...project, key,
+    patterns: project.patterns.map((p) => (synths.has(p.track)
       ? { ...p, notes: p.notes.map((n) => ({ ...n, pitch: clamp(changeKey(n.pitch, from, key), 0, 127) })) }
       : p)),
   });
@@ -253,82 +484,39 @@ function setKey() {
 $('key-root').addEventListener('change', setKey);
 $('key-scale').addEventListener('change', setKey);
 
-function startWith(project, message) {
-  store.commit(checkProject(project, INSTRUMENTS));
-  $('menu').close();
-  if (message) toast(message);
-}
-$('new-demo').addEventListener('click', () => startWith(demoProject(), 'Starter loop loaded. Undo brings yours back.'));
-$('new-empty').addEventListener('click', () => {
-  const { project } = store;
-  store.commit({ ...project, patterns: project.patterns.map((p) => ({ ...p, notes: [] })) });
-  $('menu').close();
-  toast('All notes cleared. Undo brings them back.');
-});
+/* ---------- songs, export and home ---------- */
 
-/* ---------- export ---------- */
-
-let repeats = 4;
-const markRepeats = segments($('repeats'), [1, 2, 4, 8], (n) => { repeats = n; describeExport(); });
-function describeExport() {
-  const { loop, bpm } = store.project;
-  const seconds = Math.round(loop.length * secondsPerTick(bpm) * repeats);
-  markRepeats(repeats);
-  $('export-note').textContent = `About ${seconds} seconds. The file starts and ends exactly on the loop, so it repeats without a gap. Master volume does not change it.`;
-}
-$('export-open').addEventListener('click', () => {
-  describeExport();
-  $('exporter').showModal();
-});
-$('export-go').addEventListener('click', async () => {
-  const button = $('export-go');
-  const { project } = store;
-  if (!project.tracks.some((t) => !t.mute && getNotes(project, t.id).length)) {
-    toast('There is nothing to hear yet. Add some notes first.');
-    return;
-  }
-  button.disabled = true;
-  button.textContent = 'Exporting…';
-  try {
-    const audio = await renderLoop(project, 44100);
-    download(encodeWav(audio, 44100, repeats), fileName(project.title));
-    $('exporter').close();
-    toast('WAV exported.');
-  } catch {
-    toast('The export did not finish. Close other tabs and try again.');
-  } finally {
-    button.disabled = false;
-    button.textContent = 'Export WAV';
-  }
-});
-
-/* ---------- home ---------- */
-
-function openStudio(trackId = 'drums') {
+function openStudio() {
   $('home').classList.remove('active');
   $('studio').classList.add('active');
-  openTrack(trackId, 0);
-  sync();
+  const { tracks, blocks } = store.project;
+  const isSong = blocks.length > tracks.length * 1.5;
+  openTrack(tracks[0].id, undefined, 0);
+  setTab(isSong ? 'song' : 'notes');
+  timeline.reset();
 }
-$('home-play').addEventListener('click', () => { play(); openStudio(); });
-$('home-demo').addEventListener('click', () => {
-  startWith(demoProject());
-  play();
-  openStudio();
+const songs = setUpSongs({
+  store, saver,
+  onOpen() {
+    warned.clear();
+    engine.unlock();
+    openStudio();
+  },
 });
-$('home-empty').addEventListener('click', () => {
+setUpExporter({ store, engine });
+$('menu-songs').addEventListener('click', () => { $('menu').close(); songs.show(); });
+$('menu-save').addEventListener('click', () => songs.saveFile());
+
+$('home-play').addEventListener('click', () => { play(); openStudio(); });
+$('home-songs').addEventListener('click', () => songs.show());
+$('home-new').addEventListener('click', async () => {
   engine.unlock();
-  startWith(emptyProject());
-  openStudio();
+  await songs.startEmpty();
   toast('Tap squares to place drum hits, then press play.');
 });
-if (saved) {
-  $('home-text').textContent = `“${saved.title}” is where you left it.`;
-  $('home-demo').hidden = false;
-}
-const showRing = () => drawRing($('ring'), store.project);
-new ResizeObserver(showRing).observe($('ring'));
+if (first.saved) $('home-text').textContent = `“${store.project.title}” is where you left it.`;
+new ResizeObserver(() => drawRing($('ring'), store.project)).observe($('ring'));
 
-autosave(store, (ok) => { if (!ok) toast('This browser is not saving your work. Export it before you leave.'); });
-document.fonts.ready.then(() => editor.draw());
+setView(recall('offbeat-view') === 'full' ? 'full' : 'simple');
+document.fonts.ready.then(() => { if (current.trackId) sync(); });
 document.documentElement.dataset.ready = 'true';

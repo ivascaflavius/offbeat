@@ -1,34 +1,43 @@
-// Turns project notes into sound on a context. Shared by live playback and export.
-import { INSTRUMENTS, KICK_PITCH, HAT_PITCH, OPEN_HAT_PITCH } from '../../data/instruments.js';
-import { songNotes, secondsPerTick } from '../state/project.js';
+// Turns a project into sound on a context. Shared by live playback and export.
+import { INSTRUMENTS, HAT_PITCH, KICK_PITCH, OPEN_HAT_PITCH, SNARE_PITCH } from '../../data/instruments.js';
+import { PPQ, firstFrom, secondsPerTick, songNotes, songPasses } from '../state/project.js';
 import { drumBuffers } from './drums.js';
 import { playSynth, sawWaves } from './synth.js';
-import { Mixer } from './mixer.js';
+import { noiseBuffer, playTransition } from './transitions.js';
+import { Mixer, isAudible } from './mixer.js';
 
 export class Performer {
   #voices = [];
-  #openHat = null;
+  #openHats = new Map();
+  #livePass = new Map(); // frozen tracks: the pass that began as live notes, so it must end that way
 
-  constructor(ctx, project, { maxVoices = Infinity } = {}) {
+  constructor(ctx, project, { maxVoices = Infinity, clips = null, meters = false } = {}) {
     this.ctx = ctx;
     this.maxVoices = maxVoices;
-    this.mixer = new Mixer(ctx, project);
+    this.clips = clips;
+    this.mixer = new Mixer(ctx, project, { meters });
     this.drums = drumBuffers(ctx);
     this.waves = sawWaves(ctx);
+    this.noise = noiseBuffer(ctx);
   }
 
-  playNote(track, { pitch, velocity }, time, duration) {
+  /** duration and beat are in seconds. */
+  playNote(track, { pitch, velocity }, time, duration, beat = 0.44) {
     const preset = INSTRUMENTS[track.instrument];
     const output = this.mixer.input(track.id);
-    if (preset.kind === 'drums') this.#hit(pitch, velocity, time, output);
-    else {
-      this.#makeRoom(time);
-      this.#voices.push(playSynth(this.ctx, this.waves, preset, track.params, output,
-        { pitch, velocity, time, duration }));
+    if (preset.kind === 'drums') {
+      this.#hit(track.id, pitch, velocity, time, output);
+      return;
     }
+    this.#makeRoom(time);
+    const note = { pitch, velocity, time, duration, beat };
+    const voice = preset.kind === 'fx'
+      ? playTransition(this.ctx, this.noise, output, note, (at, v) => this.#hit(track.id, SNARE_PITCH, v, at, output))
+      : playSynth(this.ctx, this.waves, preset, track.params, this.mixer.bend(track.id), output, note);
+    if (voice) this.#voices.push(voice);
   }
 
-  #hit(pitch, velocity, time, output) {
+  #hit(trackId, pitch, velocity, time, output) {
     const drum = this.drums.get(pitch);
     if (!drum) return;
     const source = this.ctx.createBufferSource();
@@ -37,42 +46,120 @@ export class Performer {
     gain.gain.value = drum.gain * velocity ** 1.5;
     source.connect(gain).connect(output);
     source.start(time);
+    source.onended = () => gain.disconnect();
     // Both hats are one instrument: closing it silences an open one.
     if (pitch === HAT_PITCH || pitch === OPEN_HAT_PITCH) {
-      this.#openHat?.gain.setTargetAtTime(0, time, 0.004);
-      this.#openHat = pitch === OPEN_HAT_PITCH ? gain : null;
+      this.#openHats.get(trackId)?.gain.setTargetAtTime(0, time, 0.004);
+      this.#openHats.set(trackId, pitch === OPEN_HAT_PITCH ? gain : null);
     }
+    this.#keep(source, gain, time, time + drum.buffer.duration, false);
   }
 
-  /** At the voice limit, fade out whichever voice is closest to finished. */
+  /** Remember a playing buffer so that stopping can fade it. */
+  #keep(source, gain, time, endAt, counts = true) {
+    this.#voices.push({
+      releaseAt: endAt, endAt, light: !counts,
+      kill(at, fade = 0.005) {
+        gain.gain.cancelScheduledValues(at);
+        gain.gain.setTargetAtTime(0, at, fade / 4);
+        source.stop(Math.max(at + fade * 2, time));
+      },
+    });
+  }
+
+  /** At the voice limit, fade out whichever synth voice is closest to finished. */
   #makeRoom(time) {
+    if (this.#voices.length > 400) this.#voices = this.#voices.filter((v) => v.endAt > time);
     if (this.maxVoices === Infinity) return;
-    this.#voices = this.#voices.filter((v) => v.endAt > time);
-    if (this.#voices.length < this.maxVoices) return;
-    this.#voices.sort((a, b) => a.releaseAt - b.releaseAt);
-    this.#voices.shift().kill(time);
+    const synths = this.#voices.filter((v) => !v.light && v.endAt > time);
+    if (synths.length < this.maxVoices) return;
+    const oldest = synths.reduce((a, b) => (b.releaseAt < a.releaseAt ? b : a));
+    oldest.kill(time);
+    this.#voices.splice(this.#voices.indexOf(oldest), 1);
+  }
+
+  #playClip(track, buffer, time, skipped, until) {
+    const source = this.ctx.createBufferSource();
+    source.buffer = buffer;
+    const gain = this.ctx.createGain();
+    if (skipped) {
+      gain.gain.setValueAtTime(0, time);
+      gain.gain.linearRampToValueAtTime(1, time + 0.01);
+    }
+    source.connect(gain).connect(this.mixer.input(track.id));
+    source.start(time, skipped);
+    source.onended = () => gain.disconnect();
+    const endAt = Math.min(time + buffer.duration - skipped, until + 0.1);
+    if (until < Infinity) {
+      gain.gain.setTargetAtTime(0, until, 0.02);
+      source.stop(until + 0.1);
+    }
+    this.#keep(source, gain, time, endAt);
+  }
+
+  /** Frozen passes that start in the window. Returns a test for notes that a clip already covers. */
+  #scheduleClips(project, track, from, to, timeAt, limit) {
+    if (!this.clips || !track.frozen) return () => false;
+    const passes = songPasses(project, track.id);
+    for (let i = firstFrom(passes, from); i < passes.length && passes[i].start < to; i++) {
+      const pass = passes[i];
+      const clip = this.clips.get(project, track, pass);
+      this.#livePass.set(track.id, clip ? null : pass.start);
+      const cut = pass.start + pass.length > limit;
+      if (clip) this.#playClip(track, clip, timeAt(pass.start), 0, cut ? timeAt(limit) : Infinity);
+    }
+    return (note) => {
+      const i = firstFrom(passes, note.start + 1) - 1;
+      return this.#livePass.get(track.id) !== passes[i].start;
+    };
   }
 
   /**
-   * Schedule every note that starts in [from, to). Ticks count up across loop passes.
-   * timeAt turns such a tick into context time. Muted tracks still play silently when live,
-   * so unmuting is instant.
+   * Schedule everything that starts in [from, to). timeAt turns a song tick into context time.
+   * Notes are cut at `limit`, where the loop jumps back. Muted tracks still play silently when
+   * live, so unmuting is instant.
    */
-  schedule(project, from, to, timeAt, { skipMuted = false } = {}) {
-    const { length } = project.loop;
+  schedule(project, from, to, timeAt, { limit = Infinity, skipMuted = false } = {}) {
     const perTick = secondsPerTick(project.bpm);
-    for (let pass = Math.floor(from / length); pass * length < to; pass++) {
-      const offset = pass * length;
-      for (const track of project.tracks) {
-        const isKit = INSTRUMENTS[track.instrument].kind === 'drums';
-        for (const n of songNotes(project, track.id)) {
-          const tick = offset + n.start;
-          if (n.start >= length || tick >= to) break;
-          if (tick < from) continue;
-          const time = timeAt(tick);
-          if (!(skipMuted && track.mute)) this.playNote(track, n, time, n.length * perTick);
-          if (isKit && n.pitch === KICK_PITCH) this.mixer.pump(time);
+    for (const track of project.tracks) {
+      const isKit = INSTRUMENTS[track.instrument].kind === 'drums';
+      const silent = skipMuted && !isAudible(project, track);
+      if (silent && !isKit) continue;
+      const covered = this.#scheduleClips(project, track, from, to, timeAt, limit);
+      const notes = songNotes(project, track.id);
+      for (let i = firstFrom(notes, from); i < notes.length && notes[i].start < to; i++) {
+        const n = notes[i];
+        const time = timeAt(n.start);
+        if (!silent && !covered(n)) {
+          this.playNote(track, n, time, Math.min(n.length, limit - n.start) * perTick, PPQ * perTick);
         }
+        if (isKit && n.pitch === KICK_PITCH) this.mixer.pump(time);
+      }
+    }
+    this.mixer.runCurves(project, from, to, timeAt);
+  }
+
+  /** Start in the middle: set the curves, and pick up long notes that are already going. */
+  enter(project, tick, time, { limit = Infinity, clear = false, skipMuted = false } = {}) {
+    this.mixer.startCurves(project, tick, time, clear);
+    const perTick = secondsPerTick(project.bpm);
+    for (const track of project.tracks) {
+      if (INSTRUMENTS[track.instrument].kind !== 'synth') continue;
+      if (skipMuted && !isAudible(project, track)) continue;
+      const passes = songPasses(project, track.id);
+      const pass = passes[firstFrom(passes, tick) - 1];
+      if (!pass || pass.start + pass.length <= tick) continue;
+      const clip = track.frozen && this.clips?.get(project, track, pass);
+      this.#livePass.set(track.id, clip ? null : pass.start);
+      if (clip) {
+        const cut = pass.start + pass.length > limit;
+        this.#playClip(track, clip, time, (tick - pass.start) * perTick, cut ? time + (limit - tick) * perTick : Infinity);
+        continue;
+      }
+      const notes = songNotes(project, track.id);
+      for (let i = firstFrom(notes, pass.start); i < notes.length && notes[i].start < tick; i++) {
+        const left = Math.min(notes[i].start + notes[i].length, limit) - tick;
+        if (left > 0) this.playNote(track, notes[i], time, left * perTick);
       }
     }
   }
@@ -80,7 +167,8 @@ export class Performer {
   silence(time) {
     for (const v of this.#voices) if (v.endAt > time) v.kill(time, 0.03);
     this.#voices = [];
-    this.#openHat = null;
+    this.#openHats.clear();
+    this.#livePass.clear();
     this.mixer.releasePump(time);
   }
 }

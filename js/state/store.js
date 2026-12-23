@@ -13,6 +13,16 @@ export class Store extends EventTarget {
     this.project = project;
   }
 
+  /** Switch to another project. Undo starts afresh. */
+  open(project) {
+    this.#past = [];
+    this.#future = [];
+    this.#lastMerge = null;
+    this.project = project;
+    this.dispatchEvent(new Event('open'));
+    this.dispatchEvent(new Event('change'));
+  }
+
   get canUndo() { return this.#past.length > 0; }
   get canRedo() { return this.#future.length > 0; }
 
@@ -45,6 +55,7 @@ export class Store extends EventTarget {
 
   #set(project) {
     this.project = project;
+    this.dispatchEvent(new Event('edit'));
     this.dispatchEvent(new Event('change'));
   }
 }

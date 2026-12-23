@@ -156,10 +156,10 @@ The Studio must be able to produce a complete 5–6 minute track without outside
 
 - Eight knobs for each synth: Filter, Resonance, Attack, Release, Detune, Reverb, Echo and Pump
 - Mixer with volume, pan, mute, solo and level meters
-- Automation curves for volume, filter, reverb and echo
+- Automation curves for volume, filter, reverb and echo, drawn in the Curves tab
 - A limiter on the master, always on, so nothing clips harshly
 - Master volume in the transport bar, remembered on the device and never applied to exports
-- **Freeze** turns a heavy track into audio, and Unfreeze restores it
+- **Freeze** turns a heavy track into audio, and Unfreeze restores it. A frozen track can still be edited: changed parts play live until they are ready again
 
 ### Getting unstuck
 
@@ -340,8 +340,8 @@ Timeline, patterns, sections, mixer, effects, Pump, automation, transition sound
 
 - [ ] The sample song plays from start to end on a phone without dropouts
 - [ ] A 5-minute song exports on phone, tablet and laptop
-- [ ] Undo and redo return exactly the same project data
-- [ ] A saved project file reopens unchanged in another browser
+- [x] Undo and redo return exactly the same project data
+- [x] A saved project file reopens unchanged in another browser
 - [ ] **Listening check:** the drop feels bigger than the breakdown
 
 ### Phase 3: Learn

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Offbeat</title>
   <meta name="description" content="Make your first trance loop in the browser. No experience needed.">
   <meta name="theme-color" content="#000000">
@@ -23,8 +23,8 @@
     </div>
     <p id="home-text">This circle is a loop. Press play, then change anything you like.</p>
     <div class="home-more">
-      <button id="home-demo" class="plain" type="button" hidden>Open the starter loop</button>
-      <button id="home-empty" class="plain" type="button">Start with an empty loop</button>
+      <button id="home-songs" type="button">Songs</button>
+      <button id="home-new" type="button">New loop</button>
     </div>
   </main>
 
@@ -39,37 +39,92 @@
       <button id="export-open" class="solid" type="button" aria-haspopup="dialog">Export</button>
     </header>
 
-    <section id="lanes" class="lanes" aria-label="Tracks"></section>
-
-    <section class="editor" aria-label="Editor">
-      <div class="tools" id="tools">
-        <button id="tool-select" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path stroke-dasharray="3 3" d="M4 4h16v16H4z"/></svg><span>Select</span></button>
-        <button id="tool-key" type="button" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg><span>In key</span></button>
-        <button id="tool-soft" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19v-5M12 19V9M19 19V4"/></svg><span>Soft hits</span></button>
-        <button id="tool-repeat" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12V9a3 3 0 0 1 3-3h12m-3-3 3 3-3 3M20 12v3a3 3 0 0 1-3 3H5m3 3-3-3 3-3"/></svg><span>Repeat bar</span></button>
-        <button id="zoom-out" type="button" aria-label="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 20 20M8 10.5h5"/></svg><span>Out</span></button>
-        <button id="zoom-in" type="button" aria-label="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 20 20M8 10.5h5M10.5 8v5"/></svg><span>In</span></button>
-        <label class="level"><span>Volume</span><input id="volume" type="range" min="0" max="1" step="0.01"></label>
-      </div>
-      <div class="tools selection" id="selection" hidden>
-        <button id="sel-copy" type="button">Copy</button>
-        <button id="sel-paste" type="button">Paste</button>
-        <button id="sel-duplicate" type="button">Duplicate</button>
-        <button id="sel-delete" type="button">Delete</button>
-        <label class="level"><span>Loudness</span><input id="velocity" type="range" min="0.1" max="1" step="0.05"></label>
-        <button id="sel-done" type="button">Done</button>
-      </div>
-      <div class="canvas-wrap">
-        <canvas id="grid" aria-label="Beat grid. Tap a square to add or remove a hit."></canvas>
-        <canvas id="roll" aria-label="Piano roll. Tap to add a note, drag to move it." hidden></canvas>
-      </div>
+    <section class="song" aria-label="Song">
+      <canvas id="timeline" aria-label="Song timeline. Tap a block to open it."></canvas>
+      <div class="head-clip"><div class="heads" id="heads"></div></div>
+      <i class="playhead" id="timeline-head" hidden></i>
     </section>
+
+    <section class="panel" id="panel">
+      <div class="pane" data-pane="song">
+        <div class="tools" id="song-tools">
+          <button id="song-select" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path stroke-dasharray="3 3" d="M4 4h16v16H4z"/></svg><span>Select</span></button>
+          <button id="song-paste" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H6v15h12V5h-3M9 3.5h6v3H9z"/></svg><span>Paste</span></button>
+          <button id="song-section" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4h11l-2.5 4 2.5 4H6"/></svg><span>Section</span></button>
+          <button id="song-track" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M4 12h10M4 17h6M18 13v8M14 17h8"/></svg><span>Add track</span></button>
+          <button id="song-out" type="button" aria-label="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 20 20M8 10.5h5"/></svg><span>Out</span></button>
+          <button id="song-in" type="button" aria-label="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 20 20M8 10.5h5M10.5 8v5"/></svg><span>In</span></button>
+        </div>
+        <div class="tools selection" id="block-tools" hidden>
+          <button id="block-edit" type="button">Edit notes</button>
+          <button id="block-duplicate" type="button">Duplicate</button>
+          <button id="block-copy" type="button">Copy</button>
+          <button id="block-loop" type="button">Loop</button>
+          <button id="block-split" type="button" data-full>Split</button>
+          <button id="block-unique" type="button" data-full>Make unique</button>
+          <button id="block-delete" type="button">Delete</button>
+          <button id="block-done" type="button">Done</button>
+        </div>
+      </div>
+
+      <div class="pane" data-pane="notes">
+        <div class="tools" id="tools">
+          <button id="tool-select" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path stroke-dasharray="3 3" d="M4 4h16v16H4z"/></svg><span>Select</span></button>
+          <button id="tool-key" type="button" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg><span>In key</span></button>
+          <button id="tool-soft" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19v-5M12 19V9M19 19V4"/></svg><span>Soft hits</span></button>
+          <button id="tool-repeat" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12V9a3 3 0 0 1 3-3h12m-3-3 3 3-3 3M20 12v3a3 3 0 0 1-3 3H5m3 3-3-3 3-3"/></svg><span>Repeat bar</span></button>
+          <button id="zoom-out" type="button" aria-label="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 20 20M8 10.5h5"/></svg><span>Out</span></button>
+          <button id="zoom-in" type="button" aria-label="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 20 20M8 10.5h5M10.5 8v5"/></svg><span>In</span></button>
+          <label class="pick"><span>Length</span><select id="pattern-bars" aria-label="Pattern length">
+            <option value="1">1 bar</option><option value="2">2 bars</option><option value="4">4 bars</option><option value="8">8 bars</option></select></label>
+        </div>
+        <div class="tools selection" id="selection" hidden>
+          <button id="sel-copy" type="button">Copy</button>
+          <button id="sel-paste" type="button">Paste</button>
+          <button id="sel-duplicate" type="button">Duplicate</button>
+          <button id="sel-delete" type="button">Delete</button>
+          <label class="level"><span>Loudness</span><input id="velocity" type="range" min="0.1" max="1" step="0.05"></label>
+          <button id="sel-done" type="button">Done</button>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="grid" aria-label="Beat grid. Tap a square to add or remove a hit."></canvas>
+          <canvas id="roll" aria-label="Piano roll. Tap to add a note, drag to move it." hidden></canvas>
+          <i class="playhead" id="notes-head" hidden></i>
+        </div>
+      </div>
+
+      <div class="pane scroll" data-pane="sound" id="sound"></div>
+
+      <div class="pane" data-pane="curves">
+        <div class="tools" id="curve-tools">
+          <div class="segments small" id="curve-params" role="group" aria-label="What the curve changes"></div>
+          <button id="curve-delete" type="button">Delete</button>
+          <button id="curve-clear" type="button">Clear</button>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="curve" aria-label="Curve editor. Tap to add a point, drag to move it."></canvas>
+          <i class="playhead" id="curve-head" hidden></i>
+        </div>
+      </div>
+
+      <div class="pane scroll" data-pane="mixer" id="mixer"></div>
+    </section>
+
+    <nav class="tabs" id="tabs" aria-label="Views">
+      <button type="button" data-tab="song"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9v4H4zM9 14h11v4H9z"/></svg>Song</button>
+      <button type="button" data-tab="notes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h6M8 12h7M13 17h7"/></svg>Notes</button>
+      <button type="button" data-tab="sound" data-full><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12c2-9 4-9 6 0s4 9 6 0 3-6 4-6"/></svg>Sound</button>
+      <button type="button" data-tab="curves" data-full><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18 9 9l5 4 6-8"/></svg>Curves</button>
+      <button type="button" data-tab="mixer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16M12 4v16M18 4v16M3.5 14h5M9.5 8h5M15.5 16h5"/></svg>Mixer</button>
+      <button type="button" id="more"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>More</button>
+    </nav>
 
     <footer class="transport">
       <button id="play" class="play" type="button" aria-label="Play">
         <svg class="when-stopped" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6L19 12z"/></svg>
         <svg class="when-playing" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10H7z"/></svg>
       </button>
+      <button id="loop" class="loop" type="button" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12V9a3 3 0 0 1 3-3h12m-3-3 3 3-3 3M20 12v3a3 3 0 0 1-3 3H5m3 3-3-3 3-3"/></svg><span>Loop</span></button>
       <div class="beats" id="beats" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
       <label class="master">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18V6L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>
@@ -84,31 +139,77 @@
   </main>
 
   <dialog id="menu" aria-labelledby="menu-title">
-    <h2 id="menu-title">Your loop</h2>
+    <h2 id="menu-title" tabindex="-1" autofocus>This song</h2>
     <label class="field"><span>Name</span><input id="name" type="text" maxlength="60" autocomplete="off"></label>
-    <div class="field"><span>Length in bars</span><div class="segments" id="bars"></div></div>
     <div class="field"><span>Key</span>
       <div class="pair"><select id="key-root" aria-label="Key note"></select>
         <select id="key-scale" aria-label="Scale"><option value="minor">minor, darker</option><option value="major">major, brighter</option></select></div>
+      <small>Changing the key moves your notes to fit it.</small>
     </div>
-    <p class="note">Changing the key moves your notes to fit it.</p>
+    <div class="field"><span>Controls</span><div class="segments" id="views"></div></div>
     <div class="stack">
-      <button id="new-demo" type="button">Load the starter loop</button>
-      <button id="new-empty" type="button">Clear all notes</button>
-      <button class="solid" value="close" type="button" data-close>Done</button>
+      <button id="menu-songs" type="button">All songs</button>
+      <button id="menu-save" type="button">Save a project file</button>
+      <button class="solid" type="button" data-close>Done</button>
     </div>
+  </dialog>
+
+  <dialog id="songs" aria-labelledby="songs-title">
+    <h2 id="songs-title" tabindex="-1" autofocus>Songs</h2>
+    <div id="songs-mine"></div>
+    <h3>Start something</h3>
+    <div class="list">
+      <button id="new-sample" type="button"><b>Long Way Up</b><small>A complete five-minute trance track to take apart. Opens as your own copy.</small></button>
+      <button id="new-demo" type="button"><b>Starter loop</b><small>Four bars with every part filled in.</small></button>
+      <button id="new-empty" type="button"><b>Empty loop</b><small>Five tracks, no notes.</small></button>
+      <button id="open-file" type="button"><b>Open a project file</b><small>One you saved from Offbeat.</small></button>
+    </div>
+    <input id="file" type="file" accept=".json,application/json" hidden>
+    <button class="solid wide" type="button" data-close>Close</button>
+  </dialog>
+
+  <dialog id="track-add" aria-labelledby="track-add-title">
+    <h2 id="track-add-title" tabindex="-1" autofocus>Add a track</h2>
+    <div class="list" id="track-kinds"></div>
+    <button class="wide" type="button" data-close>Cancel</button>
+  </dialog>
+
+  <dialog id="track-edit" aria-labelledby="track-edit-title">
+    <h2 id="track-edit-title" tabindex="-1" autofocus>Track</h2>
+    <label class="field"><span>Name</span><input id="track-name" type="text" maxlength="40" autocomplete="off"></label>
+    <div class="stack">
+      <button id="track-delete" type="button">Delete track</button>
+      <button class="solid" type="button" data-close>Done</button>
+    </div>
+  </dialog>
+
+  <dialog id="section" aria-labelledby="section-title">
+    <h2 id="section-title" tabindex="-1" autofocus>Section</h2>
+    <label class="field"><span>Name</span><input id="section-name" type="text" maxlength="30" autocomplete="off"></label>
+    <div class="chips" id="section-names"></div>
+    <div class="two" id="section-actions">
+      <button id="section-loop" type="button">Loop it</button>
+      <button id="section-duplicate" type="button">Duplicate</button>
+      <button id="section-earlier" type="button">Move earlier</button>
+      <button id="section-later" type="button">Move later</button>
+      <button id="section-unmark" type="button">Remove the name only</button>
+      <button id="section-delete" type="button">Delete with its music</button>
+    </div>
+    <button class="solid wide" type="button" data-close>Done</button>
   </dialog>
 
   <dialog id="exporter" aria-labelledby="exporter-title">
-    <h2 id="exporter-title">Export a WAV file</h2>
-    <div class="field"><span>Times the loop plays</span><div class="segments" id="repeats"></div></div>
+    <h2 id="exporter-title" tabindex="-1" autofocus>Export a WAV file</h2>
+    <div class="field"><span>What to export</span><div class="segments" id="export-what"></div></div>
+    <div class="field" id="repeats-field"><span>Times the loop plays</span><div class="segments" id="repeats"></div></div>
     <p class="note" id="export-note"></p>
+    <progress id="export-progress" max="1" value="0" hidden></progress>
     <div class="stack">
       <button id="export-go" class="solid" type="button">Export WAV</button>
-      <button type="button" data-close>Cancel</button>
+      <button id="export-cancel" type="button" data-close>Cancel</button>
     </div>
   </dialog>
 
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"><span></span><button type="button" hidden></button></div>
 </body>
 </html>
