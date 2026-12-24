@@ -1,12 +1,7 @@
 // "Long Way Up": an original uplifting trance track that ships as a sample song.
 // E minor, 138 BPM, 176 bars, about 5 minutes. It uses only what the app itself offers.
 import { BAR, STEP } from '../js/state/project.js';
-import { INSTRUMENTS } from './instruments.js';
-
-const note = (bar, step, length, pitch, velocity) => ({
-  pitch, start: Math.round(bar * BAR + step * STEP), length: Math.round(length * STEP), velocity,
-});
-const bars = (n) => Array.from({ length: n }, (_, i) => i);
+import { DRUM, MOVE, bars, buildSong, every, note } from './song-kit.js';
 
 /* The harmony: Em C G D, then Am C D Bm. */
 const CHORDS = [
@@ -17,8 +12,7 @@ const ROOTS = [28, 36, 31, 38, 33, 36, 38, 35];
 
 /* ---------- drums ---------- */
 
-const [KICK, CLAP, SNARE, HAT, OPEN, SHAKER, RIDE, CRASH] = [36, 39, 38, 42, 46, 70, 51, 49];
-const every = (bar, steps, pitch, velocity) => steps.map((s) => note(bar, s, 1, pitch, velocity));
+const { KICK, CLAP, SNARE, HAT, OPEN, SHAKER, RIDE, CRASH } = DRUM;
 const FOUR = [0, 4, 8, 12];
 const OFFS = [2, 6, 10, 14];
 
@@ -75,7 +69,7 @@ const LEAD = MELODY.flatMap((bar, i) => bar.map(([s, length, p]) => note(i, s, l
 
 /* ---------- transitions ---------- */
 
-const [RISER, ROLL, REVERSE, IMPACT, FALL] = [64, 63, 62, 61, 60];
+const { RISER, ROLL, REVERSE, IMPACT, FALL } = MOVE;
 const RISE = [note(0, 0, 8 * 16, RISER, 0.9), note(7, 0, 16, REVERSE, 0.8)];
 const RISE_ROLL = [...RISE, note(4, 0, 4 * 16, ROLL, 0.75)];
 const LAND = [note(0, 0, 16, IMPACT, 0.9), note(0, 0, 4 * 16, FALL, 0.8)];
@@ -83,20 +77,43 @@ const LAND = [note(0, 0, 16, IMPACT, 0.9), note(0, 0, 4 * 16, FALL, 0.8)];
 /* ---------- the arrangement: [pattern, first bar, bars] ---------- */
 
 const TRACKS = [
-  ['drums', 'Drums', 'trance-kit', 0.85, {}, DRUMS, [
-    ['kick', 0, 8], ['light', 8, 16], ['full', 24, 40], ['kick', 104, 7],
-    ['drop', 112, 32], ['full', 144, 16], ['light', 160, 8], ['kick', 168, 8]]],
-  ['bass', 'Bass', 'offbeat-bass', 0.8, {}, BASS, [
-    ['offbeat', 16, 32], ['rolling', 48, 16], ['rolling', 112, 40], ['offbeat', 152, 16]]],
-  ['pluck', 'Pluck', 'pluck', 0.62, {}, { main: PLUCK }, [
-    ['main', 16, 48], ['main', 80, 64], ['main', 144, 24]]],
-  ['pad', 'Pad', 'pad', 0.72, {}, { main: PAD }, [['main', 40, 104], ['main', 144, 16]]],
-  ['stabs', 'Chords', 'supersaw', 0.58, { reverb: 0.3, echo: 0.1, pump: 0.8, detune: 0.6 }, { main: STABS },
-    [['main', 112, 32]]],
-  ['lead', 'Lead', 'supersaw', 0.68, { reverb: 0.4, echo: 0.3 }, { main: LEAD }, [['main', 72, 32], ['main', 104, 7], ['main', 112, 32]]],
-  ['moves', 'Transitions', 'transitions', 0.72, {}, { rise: RISE, riseroll: RISE_ROLL, land: LAND }, [
-    ['rise', 24, 8], ['land', 32, 8], ['rise', 56, 8], ['land', 64, 8], ['riseroll', 104, 8],
-    ['land', 112, 8], ['rise', 136, 8], ['land', 144, 8]]],
+  {
+    id: 'drums', name: 'Drums', instrument: 'trance-kit', volume: 0.85, parts: DRUMS,
+    note: 'Starts with only the kick, for DJs. A new layer joins every eight bars until the drop.',
+    places: [['kick', 0, 8], ['light', 8, 16], ['full', 24, 40], ['kick', 104, 7],
+      ['drop', 112, 32], ['full', 144, 16], ['light', 160, 8], ['kick', 168, 8]],
+  },
+  {
+    id: 'bass', name: 'Bass', instrument: 'offbeat-bass', volume: 0.8, parts: BASS,
+    note: 'Offbeat in the groove. In the drop it plays three notes between kicks, which is why the drop feels faster.',
+    places: [['offbeat', 16, 32], ['rolling', 48, 16], ['rolling', 112, 40], ['offbeat', 152, 16]],
+  },
+  {
+    id: 'pluck', name: 'Pluck', instrument: 'pluck', volume: 0.62, parts: { main: PLUCK },
+    note: 'One pattern for the whole song. Its filter curve does the work: it opens, closes and opens again.',
+    places: [['main', 16, 48], ['main', 80, 64], ['main', 144, 24]],
+  },
+  {
+    id: 'pad', name: 'Pad', instrument: 'pad', volume: 0.72, parts: { main: PAD },
+    note: 'Holds the chords and pumps under the kick. In the breakdown there is no kick, so it stands still.',
+    places: [['main', 40, 104], ['main', 144, 16]],
+  },
+  {
+    id: 'stabs', name: 'Chords', instrument: 'supersaw', volume: 0.58, params: { reverb: 0.3, echo: 0.1, pump: 0.8, detune: 0.6 },
+    parts: { main: STABS }, note: 'Only plays in the drop. Saving a layer for later is what makes a drop feel big.',
+    places: [['main', 112, 32]],
+  },
+  {
+    id: 'lead', name: 'Lead', instrument: 'supersaw', volume: 0.68, params: { reverb: 0.4, echo: 0.3 }, parts: { main: LEAD },
+    note: 'You hear the tune dark and far away first. By the drop you already know it.',
+    places: [['main', 72, 32], ['main', 104, 7], ['main', 112, 32]],
+  },
+  {
+    id: 'moves', name: 'Transitions', instrument: 'transitions', volume: 0.72, parts: { rise: RISE, riseroll: RISE_ROLL, land: LAND },
+    note: 'A riser before each change and an impact on it, so nothing starts by surprise.',
+    places: [['rise', 24, 8], ['land', 32, 8], ['rise', 56, 8], ['land', 64, 8], ['riseroll', 104, 8],
+      ['land', 112, 8], ['rise', 136, 8], ['land', 144, 8]],
+  },
 ];
 
 const CURVES = [
@@ -110,32 +127,7 @@ const CURVES = [
 
 const SECTIONS = [['Intro', 0], ['Groove', 32], ['Breakdown', 64], ['Build', 96], ['Drop', 112], ['Outro', 144]];
 
-export function longWayUp() {
-  const patterns = [];
-  const blocks = [];
-  for (const [track, , , , , parts, places] of TRACKS) {
-    for (const [name, notes] of Object.entries(parts)) {
-      const last = Math.max(...notes.map((n) => n.start + n.length));
-      patterns.push({ id: `${track}-${name}`, track, length: Math.ceil(last / BAR) * BAR, notes });
-    }
-    for (const [name, bar, length] of places) {
-      blocks.push({
-        id: `b${blocks.length + 1}`, track, pattern: `${track}-${name}`, start: bar * BAR, length: length * BAR, offset: 0,
-      });
-    }
-  }
-  return {
-    format: 'offbeat', version: 1, title: 'Long Way Up', bpm: 138, swing: 0,
-    key: { root: 'E', scale: 'minor' },
-    loop: { start: 112 * BAR, length: 16 * BAR, on: false },
-    tracks: TRACKS.map(([id, name, instrument, volume, params]) => ({
-      id, name, instrument, params: { ...INSTRUMENTS[instrument].params, ...params },
-      volume, pan: 0, mute: false, solo: false, frozen: false,
-    })),
-    patterns, blocks,
-    automation: CURVES.map(([track, param, points]) => ({
-      track, param, points: points.map(([bar, value]) => ({ tick: bar * BAR, value })),
-    })),
-    sections: SECTIONS.map(([name, bar]) => ({ name, start: bar * BAR })),
-  };
-}
+export const longWayUp = () => buildSong({
+  title: 'Long Way Up', bpm: 138, key: { root: 'E', scale: 'minor' }, loop: [112, 16],
+  tracks: TRACKS, curves: CURVES, sections: SECTIONS,
+});

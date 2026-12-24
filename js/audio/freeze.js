@@ -3,7 +3,8 @@
 // so a frozen track can still be edited and always sounds right.
 import { INSTRUMENTS } from '../../data/instruments.js';
 import { PPQ, STEP, curveValue, getCurve, passNotes, secondsPerTick, songPasses } from '../state/project.js';
-import { filterCents, playSynth, sawWaves } from './synth.js';
+import { VoiceBank, filterCents, playSynth } from './synth.js';
+import { swungBy } from './performer.js';
 
 const MAX_SECONDS = 240; // about 90 MB of audio; the rest plays live
 
@@ -26,7 +27,7 @@ function clipKey(project, track, pass) {
     const flat = to === from && inside.every((p) => p.value === from);
     sweep = flat ? from : `${from}>${inside.map((p) => `${p.tick - pass.start}:${p.value}`)}>${to}`;
   }
-  return [track.instrument, project.bpm, idOf(pass.notes), pass.from, pass.length,
+  return [track.instrument, project.bpm, project.swing, idOf(pass.notes), pass.from, pass.length,
     sweep, resonance, attack, release, detune, saws, width].join('|');
 }
 
@@ -44,10 +45,10 @@ async function renderPass(project, track, pass, sampleRate) {
     for (let t = STEP; t <= pass.length; t += STEP) bend.offset.linearRampToValueAtTime(at(t), t * perTick);
   }
   bend.start();
-  const waves = sawWaves(ctx);
+  const bank = new VoiceBank(ctx);
   for (const n of passNotes(pass)) {
-    playSynth(ctx, waves, preset, track.params, bend, ctx.destination, {
-      pitch: n.pitch, velocity: n.velocity, time: n.start * perTick, duration: n.length * perTick, beat: PPQ * perTick,
+    playSynth(ctx, bank, preset, track.params, bend, ctx.destination, {
+      pitch: n.pitch, velocity: n.velocity, time: (n.start + swungBy(project, pass.start + n.start)) * perTick, duration: n.length * perTick, beat: PPQ * perTick,
     });
   }
   return ctx.startRendering();

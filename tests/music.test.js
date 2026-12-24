@@ -42,3 +42,17 @@ test('it says nothing about parts that are not there', () => {
   const breakdown = explain(longWayUp(), 72 * BAR, 88 * BAR).map((x) => x.about);
   assert.ok(!breakdown.includes('Kick') && breakdown.includes('Chords') && breakdown.includes('Curves'), breakdown.join());
 });
+
+test('keyboard shortcuts leave ordinary typing alone', async () => {
+  const { actionFor } = await import('../js/ui/keyboard.js');
+  assert.equal(actionFor({ key: ' ' }), 'play');
+  assert.equal(actionFor({ key: 'z', ctrl: true }), 'undo');
+  assert.equal(actionFor({ key: 'Z', ctrl: true, shift: true }), 'redo');
+  assert.equal(actionFor({ key: 'r', ctrl: true }), null);
+  assert.equal(actionFor({ key: 'a' }), null);
+});
+
+test('timing help pulls a note towards the grid as far as asked', async () => {
+  const { quantize } = await import('../js/learn/rhythm.js');
+  assert.deepEqual([quantize(29, 1), quantize(29, 0), quantize(40, 0.5)], [24, 29, 44]);
+});

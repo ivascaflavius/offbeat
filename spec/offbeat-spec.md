@@ -367,8 +367,8 @@ Stems, MIDI, notes file, Move pack and the four DAW guides. Lesson 16 exports th
 
 The other four sample songs, remaining instruments and kits, presets, own samples, share links, idea generator, swing, drum rolls, MIDI keyboards and optional desktop shortcuts.
 
-- [ ] A share link reopens the same song on another device
-- [ ] An imported sample survives closing the browser and moving in a project file
+- [x] A share link reopens the same song on another device
+- [x] An imported sample survives closing the browser and moving in a project file
 
 ### Phase 6: Release
 

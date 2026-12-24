@@ -1,6 +1,6 @@
 // Notes on a grid: tap to add, drag to move, drag the right edge to resize.
 import { BAR, BEAT, STEP, clamp } from '../state/project.js';
-import { INSTRUMENTS, TRANSITIONS } from '../../data/instruments.js';
+import { INSTRUMENTS, TRANSITIONS, namedRows } from '../../data/instruments.js';
 import { isInKey, isRoot, noteName } from '../music/scales.js';
 import { triadOn } from '../music/chords.js';
 import { PatternView } from './pattern-view.js';
@@ -30,7 +30,9 @@ export class PianoRoll extends PatternView {
   layout() { this.rowHeight = this.coarse ? 36 : 26; }
   home() { this.#showNotes(); }
 
-  get isFx() { return INSTRUMENTS[this.track.instrument].kind === 'fx'; }
+  /** Rows with names instead of notes: transitions and samples. */
+  get names() { return namedRows(this.store.project, this.track); }
+  get isFx() { return Boolean(this.names); }
 
   onTrack() {
     this.select([]);
@@ -45,7 +47,7 @@ export class PianoRoll extends PatternView {
   refresh() {
     if (!this.ready || INSTRUMENTS[this.track.instrument].kind === 'drums') return;
     if (this.isFx) {
-      this.rows = TRANSITIONS.map((t) => t.pitch);
+      this.rows = this.names.map((t) => t.pitch);
       this.#keepSelection();
       return;
     }
@@ -126,6 +128,7 @@ export class PianoRoll extends PatternView {
   }
 
   begin(p) {
+    if (!this.rows.length) return;
     const hit = this.#hit(p);
     const before = this.notes;
     if (hit) {
@@ -152,6 +155,11 @@ export class PianoRoll extends PatternView {
   #newNotes(pitch, start) {
     const make = (p, length) => ({ pitch: p, start, length: Math.min(length, this.length - start), velocity: 0.85 });
     if (this.isFx) {
+      const sample = this.names.find((t) => t.pitch === pitch);
+      if (sample.seconds) {
+        const ticks = Math.ceil((sample.seconds * this.store.project.bpm * BEAT) / 60 / STEP) * STEP;
+        return [make(pitch, Math.max(STEP, ticks))];
+      }
       const { id } = TRANSITIONS.find((t) => t.pitch === pitch);
       // Sounds that build up are most useful when they last until the end of the pattern.
       return [make(pitch, ['riser', 'roll', 'reverse'].includes(id) ? this.length : BAR)];
@@ -251,7 +259,8 @@ export class PianoRoll extends PatternView {
     this.onSelect?.();
   }
 
-  press(row) { this.engine.preview(this.track, this.rows[row], { seconds: this.isFx ? 1.2 : 0.22 }); }
+  press(row) {
+    if (!this.rows.length) return; this.engine.preview(this.track, this.rows[row], { seconds: this.isFx ? 1.2 : 0.22 }); }
   #sound(pitch, velocity) {
     if (!this.engine.playing) this.engine.preview(this.track, pitch, { velocity, seconds: this.isFx ? 1.2 : 0.22 });
   }
@@ -402,9 +411,14 @@ export class PianoRoll extends PatternView {
       g.setLineDash([]);
     }
 
+    if (!this.rows.length) {
+      g.fillStyle = c.quiet;
+      g.font = '400 14px Lexend, sans-serif';
+      g.fillText('Add a sound to begin', this.gutter + 14, this.ruler + 28);
+    }
     g.fillStyle = c.panel;
     g.fillRect(0, this.ruler, this.gutter, this.h);
     this.rows.forEach((pitch, row) => this.label(g, c, row,
-      this.isFx ? TRANSITIONS[row].name : noteName(pitch), root(pitch)));
+      this.isFx ? this.names[row].name.slice(0, 15) : noteName(pitch), root(pitch)));
   }
 }

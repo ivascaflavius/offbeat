@@ -1,10 +1,14 @@
 // Turns a project into sound on a context. Shared by live playback and export.
 import { INSTRUMENTS, HAT_PITCH, KICK_PITCH, OPEN_HAT_PITCH, SNARE_PITCH } from '../../data/instruments.js';
-import { PPQ, firstFrom, secondsPerTick, songNotes, songPasses } from '../state/project.js';
+import { PPQ, STEP, firstFrom, secondsPerTick, songNotes, songPasses } from '../state/project.js';
 import { drumBuffers } from './drums.js';
-import { playSynth, sawWaves } from './synth.js';
+import { VoiceBank, playSynth } from './synth.js';
 import { noiseBuffer, playTransition } from './transitions.js';
 import { Mixer, isAudible } from './mixer.js';
+import { samples } from './samples.js';
+
+/** Swing delays every second sixteenth, at most until the three-to-a-beat feel of a shuffle. */
+export const swungBy = (project, tick) => (project.swing && tick % (STEP * 2) >= STEP ? project.swing * (STEP / 3) : 0);
 
 export class Performer {
   #voices = [];
@@ -13,32 +17,61 @@ export class Performer {
 
   constructor(ctx, project, { maxVoices = Infinity, clips = null, meters = false } = {}) {
     this.ctx = ctx;
+    this.project = project;
     this.maxVoices = maxVoices;
     this.clips = clips;
     this.mixer = new Mixer(ctx, project, { meters });
-    this.drums = drumBuffers(ctx);
-    this.waves = sawWaves(ctx);
+    this.bank = new VoiceBank(ctx);
     this.noise = noiseBuffer(ctx);
+  }
+
+  #kits = new Map();
+  kit(instrument) {
+    if (!this.#kits.has(instrument)) this.#kits.set(instrument, drumBuffers(this.ctx, instrument));
+    return this.#kits.get(instrument);
+  }
+
+  /** One of the person's own sounds, for as long as its note. */
+  #sample(track, pitch, velocity, time, duration, output) {
+    const buffer = samples.at(this.project, pitch);
+    if (!buffer) return;
+    const source = this.ctx.createBufferSource();
+    source.buffer = buffer;
+    const gain = this.ctx.createGain();
+    gain.gain.value = velocity;
+    source.connect(gain).connect(output);
+    source.start(time);
+    const endAt = time + Math.min(duration, buffer.duration);
+    gain.gain.setTargetAtTime(0, endAt, 0.006);
+    source.stop(endAt + 0.05);
+    source.onended = () => gain.disconnect();
+    this.#keep(source, gain, time, endAt, false);
   }
 
   /** duration and beat are in seconds. */
   playNote(track, { pitch, velocity }, time, duration, beat = 0.44) {
     const preset = INSTRUMENTS[track.instrument];
     const output = this.mixer.input(track.id);
+    if (preset.kind === 'samples') {
+      this.#sample(track, pitch, velocity, time, duration, output);
+      return;
+    }
     if (preset.kind === 'drums') {
-      this.#hit(track.id, pitch, velocity, time, output);
+      this.#hit(track, pitch, velocity, time, output);
       return;
     }
     this.#makeRoom(time);
     const note = { pitch, velocity, time, duration, beat };
     const voice = preset.kind === 'fx'
-      ? playTransition(this.ctx, this.noise, output, note, (at, v) => this.#hit(track.id, SNARE_PITCH, v, at, output))
-      : playSynth(this.ctx, this.waves, preset, track.params, this.mixer.bend(track.id), output, note);
+      ? playTransition(this.ctx, this.noise, output, note, (at, v) => this.#hit(track, SNARE_PITCH, v, at, output))
+      : playSynth(this.ctx, this.bank, preset, track.params, this.mixer.bend(track.id), output, note);
     if (voice) this.#voices.push(voice);
   }
 
-  #hit(trackId, pitch, velocity, time, output) {
-    const drum = this.drums.get(pitch);
+  #hit(track, pitch, velocity, time, output) {
+    const isKit = INSTRUMENTS[track.instrument].kind === 'drums';
+    const drum = this.kit(isKit ? track.instrument : 'trance-kit').get(pitch);
+    const trackId = track.id;
     if (!drum) return;
     const source = this.ctx.createBufferSource();
     source.buffer = drum.buffer;
@@ -120,6 +153,7 @@ export class Performer {
    * live, so unmuting is instant.
    */
   schedule(project, from, to, timeAt, { limit = Infinity, skipMuted = false } = {}) {
+    this.project = project;
     const perTick = secondsPerTick(project.bpm);
     for (const track of project.tracks) {
       const isKit = INSTRUMENTS[track.instrument].kind === 'drums';
@@ -129,7 +163,7 @@ export class Performer {
       const notes = songNotes(project, track.id);
       for (let i = firstFrom(notes, from); i < notes.length && notes[i].start < to; i++) {
         const n = notes[i];
-        const time = timeAt(n.start);
+        const time = timeAt(n.start + swungBy(project, n.start));
         if (!silent && !covered(n)) {
           this.playNote(track, n, time, Math.min(n.length, limit - n.start) * perTick, PPQ * perTick);
         }

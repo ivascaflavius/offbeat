@@ -1,17 +1,13 @@
 // Playing live: pads for the open track, recorded into its pattern while the music plays.
-import { INSTRUMENTS, KIT, TRANSITIONS } from '../../data/instruments.js';
+import { INSTRUMENTS, KIT, namedRows } from '../../data/instruments.js';
 import { BEAT, STEP, clamp, withNotes } from '../state/project.js';
 import { isInKey, noteName } from '../music/scales.js';
+import { canUseMidi, connectMidi } from './midi-in.js';
+import { quantize } from '../learn/rhythm.js';
 import { tapDelay } from '../learn/trainer.js';
 import { $, make, press, toast } from './dom.js';
 
 const PADS = 8;
-
-/** Pull a time towards the grid. help: 0 leaves it alone, 1 puts it exactly on the step. */
-export const quantize = (tick, help, grid = STEP) => {
-  const target = Math.round(tick / grid) * grid;
-  return Math.round(tick + (target - tick) * help);
-};
 
 export class Pads {
   open = false;
@@ -23,6 +19,17 @@ export class Pads {
     $('pads-click').addEventListener('click', () => {
       engine.metronome = !engine.metronome;
       press($('pads-click'), engine.metronome);
+    });
+    $('pads-midi').hidden = !canUseMidi();
+    $('pads-midi').addEventListener('click', () => {
+      connectMidi({
+        down: (pitch, velocity, timeStamp) => { if (this.open) this.#down({ pointerId: `midi${pitch}`, timeStamp }, pitch, velocity); },
+        up: (pitch, timeStamp) => this.#up({ pointerId: `midi${pitch}`, timeStamp }),
+        changed: (names) => {
+          press($('pads-midi'), names.length > 0);
+          toast(names.length ? `${names.join(' and ')} connected. Play it like the pads.` : 'No MIDI keyboard found. Plug one in, and it connects by itself.');
+        },
+      }).catch(() => toast('The browser did not allow MIDI. You can change that in its site settings.'));
     });
   }
 
@@ -45,13 +52,13 @@ export class Pads {
     const { track, ready } = this.editorOf();
     if (!ready) return;
     const { key } = this.store.project;
-    const shape = `${track.id}|${track.instrument}|${key.root}${key.scale}`;
+    const shape = `${track.id}|${track.instrument}|${key.root}${key.scale}|${this.store.project.samples.length}`;
     if (shape === this.#built) return;
     this.#built = shape;
     const preset = INSTRUMENTS[track.instrument];
     let sounds = [];
     if (preset.kind === 'drums') sounds = KIT;
-    else if (preset.kind === 'fx') sounds = TRANSITIONS;
+    else if (preset.kind !== 'synth') sounds = namedRows(this.store.project, track).slice(0, PADS);
     else for (let p = preset.home; sounds.length < PADS; p++) if (isInKey(p, key)) sounds.push({ pitch: p, name: noteName(p) });
     $('pads-keys').replaceChildren(...sounds.map(({ pitch, name }) => {
       const pad = make('button', { textContent: name });
@@ -80,10 +87,10 @@ export class Pads {
     return block ? (tick - block.start + block.offset) % editor.length : null;
   }
 
-  #down(e, pitch) {
+  #down(e, pitch, velocity = 0.9) {
     const editor = this.editorOf();
-    this.engine.preview(editor.track, pitch, { velocity: 0.9 });
-    if (this.engine.playing) this.#held.set(e.pointerId, { pitch, at: e.timeStamp, tick: this.#place(e.timeStamp) });
+    this.engine.preview(editor.track, pitch, { velocity });
+    if (this.engine.playing) this.#held.set(e.pointerId, { pitch, velocity, at: e.timeStamp, tick: this.#place(e.timeStamp) });
   }
 
   #up(e) {
@@ -104,6 +111,6 @@ export class Pads {
     const played = (e.timeStamp - held.at) / 1000 / perTick;
     const length = drums ? STEP : clamp(quantize(played, help), STEP, pattern.length - start);
     this.store.commit(withNotes(this.store.project, pattern.id,
-      [...pattern.notes, { pitch: held.pitch, start, length, velocity: 0.9 }]), { mergeKey: 'record' });
+      [...pattern.notes, { pitch: held.pitch, start, length, velocity: Math.max(0.05, held.velocity) }]), { mergeKey: 'record' });
   }
 }

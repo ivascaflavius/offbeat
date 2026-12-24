@@ -1,6 +1,6 @@
 // The song: one lane per track, with blocks that play patterns. The names on the left are real
 // buttons laid over the drawing.
-import { INSTRUMENTS, KIT, TRANSITIONS } from '../../data/instruments.js';
+import { INSTRUMENTS, KIT, namedRows } from '../../data/instruments.js';
 import { BAR, BEAT, STEP, clamp, getPattern, songEnd, songPasses } from '../state/project.js';
 import {
   addBlock, deleteBlocks, duplicateBlocks, makeUnique, moveBlocks, pasteBlocks, resizeBlocks, sectionRanges, splitBlocks,
@@ -462,7 +462,7 @@ export class Timeline extends GridView {
     const h = this.rowHeight;
     if (y > this.h || y + h < this.ruler) return;
     const kind = INSTRUMENTS[track.instrument];
-    const order = (kind.kind === 'drums' ? KIT : TRANSITIONS).map((d) => d.pitch).reverse();
+    const order = (kind.kind === 'drums' ? KIT : namedRows(project, track) ?? []).map((d) => d.pitch).reverse();
     const height = kind.kind === 'synth' ? (p) => p : (p) => order.indexOf(p);
     let low = kind.kind === 'synth' ? Infinity : 0;
     let high = kind.kind === 'synth' ? -Infinity : order.length - 1;

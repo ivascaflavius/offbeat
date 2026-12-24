@@ -1,6 +1,6 @@
 // A standard MIDI file, type 1: one track for tempo, key and sections, then one per instrument.
 import { INSTRUMENTS } from '../../data/instruments.js';
-import { PPQ, songEnd, songNotes } from '../state/project.js';
+import { PPQ, STEP, songEnd, songNotes } from '../state/project.js';
 import { NOTE_NAMES } from '../music/scales.js';
 
 const DRUM_CHANNEL = 9;
@@ -39,7 +39,7 @@ function chunk(events, end) {
 
 /** Tracks that make sense as notes. Transitions are sound effects, so they travel as audio only. */
 export const midiTracks = (project) => project.tracks
-  .filter((t) => INSTRUMENTS[t.instrument].kind !== 'fx' && songNotes(project, t.id).length);
+  .filter((t) => ['drums', 'synth'].includes(INSTRUMENTS[t.instrument].kind) && songNotes(project, t.id).length);
 
 export function encodeMidi(project) {
   const end = songEnd(project);
@@ -61,7 +61,9 @@ export function encodeMidi(project) {
     const events = [{ tick: 0, order: 0, bytes: meta(3, text(track.name)) }];
     // Two notes on one pitch must not overlap, or the first note's end would cut the second.
     const open = new Map();
-    for (const n of songNotes(project, track.id)) {
+    for (const written of songNotes(project, track.id)) {
+      const late = written.start % (STEP * 2) >= STEP ? Math.round(project.swing * (STEP / 3)) : 0;
+      const n = { ...written, start: written.start + late, length: Math.max(1, written.length - late) };
       const before = open.get(n.pitch);
       if (before && before.tick > n.start) before.tick = n.start;
       const off = { tick: n.start + n.length, order: 1, bytes: [0x80 | ch, n.pitch, 0] };

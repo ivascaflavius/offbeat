@@ -1,6 +1,7 @@
 // The Move pack: every track as its own audio file, plus MIDI, notes and the project itself.
 import { songNotes } from '../state/project.js';
 import { isAudible } from '../audio/mixer.js';
+import { samples } from '../audio/samples.js';
 import { renderSong } from '../audio/render.js';
 import { encodeMidi } from './midi.js';
 import { writeNotes } from './notes-file.js';
@@ -39,7 +40,7 @@ export async function makePack(project, { wet = true, onProgress = () => {}, sig
   files.push(
     { name: `${base}/${base}.mid`, blob: new Blob([encodeMidi(project)], { type: 'audio/midi' }) },
     { name: `${base}/Notes.txt`, blob: new Blob(['\ufeff', writeNotes(project, { stems: tracks, wet })], { type: 'text/plain' }) },
-    { name: `${base}/${base}.offbeat.json`, blob: new Blob([JSON.stringify(project)], { type: 'application/json' }) },
+    { name: `${base}/${base}.offbeat.json`, blob: new Blob([JSON.stringify(project.samples.length ? { ...project, sounds: await samples.pack(project) } : project)], { type: 'application/json' }) },
   );
   return makeZip(files);
 }

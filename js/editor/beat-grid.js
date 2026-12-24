@@ -10,6 +10,7 @@ export class BeatGrid extends PatternView {
   rows = KIT; // a lesson may show only some of them
   gutter = 78;
   soft = false;
+  hits = 1; // how many hits one tap puts inside a step: 1 to 4
 
   layout() {
     this.rowHeight = clamp(this.viewHeight / this.rows.length, 40, 72);
@@ -31,10 +32,11 @@ export class BeatGrid extends PatternView {
     const { pitch } = this.rows[row];
     const start = this.#step(p.x);
     const velocity = this.soft ? SOFT : LOUD;
-    const same = this.notes.find((n) => n.pitch === pitch && n.start === start);
-    // Tapping a hit with the other loudness changes it. Tapping it again removes it.
+    const inside = this.#inStep(pitch, start);
+    const [same] = inside;
+    // Tapping a hit with another loudness or number of hits changes it. Tapping it again removes it.
     const isSoft = same && same.velocity <= 0.6;
-    this.stroke = { pitch, velocity, remove: Boolean(same) && isSoft === this.soft, last: start };
+    this.stroke = { pitch, velocity, remove: Boolean(same) && isSoft === this.soft && inside.length === this.hits, last: start };
     this.#paint(start);
     if (!this.stroke.remove && !this.engine.playing) this.engine.preview(this.track, pitch, { velocity });
   }
@@ -47,10 +49,19 @@ export class BeatGrid extends PatternView {
     this.stroke.last = to;
   }
 
+  /** Hits that start within a step. Played live, they may sit a little after its beginning. */
+  #inStep(pitch, start) {
+    return this.notes.filter((n) => n.pitch === pitch && n.start >= start && n.start < start + STEP);
+  }
+
   #paint(start) {
     const { pitch, velocity, remove } = this.stroke;
-    const others = this.notes.filter((n) => n.pitch !== pitch || n.start !== start);
-    this.draft = remove ? others : [...others, { pitch, start, length: STEP, velocity }];
+    const old = new Set(this.#inStep(pitch, start));
+    const others = this.notes.filter((n) => !old.has(n));
+    const length = STEP / this.hits;
+    this.draft = remove ? others : [...others, ...Array.from({ length: this.hits }, (_, i) => ({
+      pitch, start: start + i * length, length, velocity: velocity * (i ? 0.8 : 1),
+    }))];
     this.draw();
   }
 
@@ -58,7 +69,11 @@ export class BeatGrid extends PatternView {
   cancel() { this.draft = null; this.draw(); }
 
   drawCells(g, c) {
-    const hits = new Map(this.notes.map((n) => [`${n.pitch}:${n.start}`, n.velocity]));
+    const hits = new Map();
+    for (const n of this.notes) {
+      const cell = `${n.pitch}:${Math.floor(n.start / STEP) * STEP}`;
+      hits.set(cell, [...(hits.get(cell) ?? []), n]);
+    }
     const first = Math.floor(this.scrollX / STEP) * STEP;
     const gap = this.stepWidth > 14 ? 2 : 1;
     this.rows.forEach((drum, row) => {
@@ -67,7 +82,8 @@ export class BeatGrid extends PatternView {
       for (let t = first; t < this.length; t += STEP) {
         const x = this.x(t);
         if (x > this.w) break;
-        const velocity = hits.get(`${drum.pitch}:${t}`);
+        const inside = hits.get(`${drum.pitch}:${t}`);
+        const velocity = inside?.[0].velocity;
         const beat = Math.floor((t % BAR) / STEP / 4);
         g.fillStyle = velocity ? this.color : beat % 2 ? c.black : c.raised;
         // Soft hits are shorter as well as paler, so they never rely on colour alone.
@@ -77,6 +93,12 @@ export class BeatGrid extends PatternView {
         g.beginPath();
         g.roundRect(x + gap, y + gap + full - height, Math.max(2, this.stepWidth - gap * 2), height, 5);
         g.fill();
+        // Several hits in one step, or one played off the grid, show as cuts in the square.
+        if (inside && (inside.length > 1 || inside[0].start !== t)) {
+          g.globalAlpha = 1;
+          g.fillStyle = c.black;
+          for (const n of inside) if (n.start !== t) g.fillRect(x + ((n.start - t) / STEP) * this.stepWidth, y + gap, 2, full);
+        }
       }
       g.globalAlpha = 1;
     });

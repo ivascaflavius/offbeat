@@ -2,6 +2,7 @@
 import { BAR, secondsPerTick, songEnd } from '../state/project.js';
 import { renderLoop, renderSong } from '../audio/render.js';
 import { makePack, stemTracks } from '../export/pack.js';
+import { samples } from '../audio/samples.js';
 import { download, encodeWav, fileName } from '../export/wav.js';
 import { $, segments, toast } from './dom.js';
 
@@ -66,6 +67,7 @@ export function setUpExporter({ store, engine, onExport, onGuide }) {
     bar.value = 0;
     const onProgress = (done) => { if (stop === job) bar.value = done; };
     try {
+      await samples.load(project);
       let blob;
       if (kind === 'pack') blob = await makePack(project, { wet, onProgress, signal: job.signal });
       else {

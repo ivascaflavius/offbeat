@@ -66,7 +66,7 @@ export class Engine extends EventTarget {
   /** For the rhythm trainer: the context, where to send sound, and the drum samples. */
   async audio() {
     await this.#open();
-    return { ctx: this.#ctx, output: this.#performer.mixer.listening, drums: this.#performer.drums };
+    return { ctx: this.#ctx, output: this.#performer.mixer.listening, drums: this.#performer.kit('trance-kit') };
   }
 
   /** The audio time a person was hearing at a moment of the page's clock, such as event.timeStamp. */
@@ -91,6 +91,7 @@ export class Engine extends EventTarget {
   hear(project) {
     this.#project = project;
     if (!this.#performer) return;
+    this.#performer.project = project;
     this.#performer.mixer.update(project);
     if (!this.playing) this.#rest();
   }

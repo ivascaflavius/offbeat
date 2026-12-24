@@ -24,6 +24,10 @@ import { setUpExporter } from './ui/exporter.js';
 import { createScreens } from './ui/screens.js';
 import { drawLearn } from './ui/learn-screen.js';
 import { Pads } from './ui/pads.js';
+import { setUpIdeas } from './ui/ideas-dialog.js';
+import { setUpShare, songFromLink } from './ui/share-dialog.js';
+import { setUpSamples } from './ui/my-samples.js';
+import { SHORTCUTS, setUpKeyboard } from './ui/keyboard.js';
 import { MoveScreen } from './ui/move-screen.js';
 import { Course } from './learn/course.js';
 import { Coach } from './learn/coach.js';
@@ -75,7 +79,9 @@ function openTrack(trackId, blockId, tick) {
   editor = isDrums ? grid : roll;
   $('grid').hidden = !isDrums;
   $('roll').hidden = isDrums;
-  $('tool-soft').hidden = !isDrums;
+  $('tool-soft').hidden = $('tool-roll').hidden = !isDrums;
+  $('tool-sample').hidden = preset.kind !== 'samples';
+  $('tool-idea').hidden = !isDrums && preset.kind !== 'synth';
   $('tool-select').hidden = isDrums;
   $('tool-key').hidden = $('tool-chord').hidden = preset.kind !== 'synth';
   $('panel').style.setProperty('--color', preset.color);
@@ -170,6 +176,8 @@ function syncTools() {
   press($('tool-chord'), roll.chords);
   press($('tool-pads'), pads.open);
   press($('tool-soft'), grid.soft);
+  press($('tool-roll'), grid.hits > 1);
+  $('tool-roll-label').textContent = grid.hits > 1 ? `${grid.hits} hits` : '1 hit';
   $('tool-repeat').disabled = pattern.length <= BAR;
   $('pattern-bars').value = pattern.length / BAR;
 
@@ -389,6 +397,10 @@ $('song-track').addEventListener('click', () => $('track-add').showModal());
 $('track-kinds').append(...Object.entries(INSTRUMENTS).map(([id, preset]) => make('button', {
   onclick: () => {
     $('track-add').close();
+    if (id === 'samples' && !store.project.samples.length) {
+      $('sample-file').click();
+      return;
+    }
     const added = addTrack(store.project, id);
     if (!added) {
       toast('A song can have up to 16 tracks.');
@@ -402,6 +414,11 @@ $('track-kinds').append(...Object.entries(INSTRUMENTS).map(([id, preset]) => mak
 function openTrackMenu(id) {
   $('track-name').value = getTrack(store.project, id).name;
   $('track-delete').disabled = store.project.tracks.length < 2;
+  const { instrument } = getTrack(store.project, id);
+  // Drums can become other drums, and synths other synths; their notes would make no sense elsewhere.
+  const same = Object.entries(INSTRUMENTS).filter(([, i]) => i.kind === INSTRUMENTS[instrument].kind);
+  $('track-instrument').replaceChildren(...same.map(([key, i]) => new Option(i.name, key, false, key === instrument)));
+  $('track-instrument').disabled = same.length < 2;
   $('track-edit').showModal();
 }
 $('track-name').addEventListener('change', () => {
@@ -409,6 +426,18 @@ $('track-name').addEventListener('change', () => {
   if (name) store.commit(withTrack(store.project, current.trackId, { name }));
 });
 $('track-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') { $('track-name').blur(); $('track-edit').close(); } });
+$('track-instrument').addEventListener('change', () => {
+  const instrument = $('track-instrument').value;
+  const track = getTrack(store.project, current.trackId);
+  const before = INSTRUMENTS[track.instrument];
+  const { name, params } = INSTRUMENTS[instrument];
+  // A track still called after its instrument takes the new name.
+  store.commit(withTrack(store.project, track.id, {
+    instrument, params: { ...params }, frozen: false, name: track.name === before.name ? name : track.name,
+  }));
+  $('track-name').value = getTrack(store.project, track.id).name;
+  openTrack(track.id, current.blockId);
+});
 $('track-delete').addEventListener('click', () => {
   $('track-edit').close();
   const { name } = getTrack(store.project, current.trackId);
@@ -421,6 +450,11 @@ $('track-delete').addEventListener('click', () => {
 $('zoom-in').addEventListener('click', () => editor.zoom(1.4));
 $('zoom-out').addEventListener('click', () => editor.zoom(1 / 1.4));
 $('tool-soft').addEventListener('click', () => { grid.soft = !grid.soft; syncTools(); });
+$('tool-roll').addEventListener('click', () => {
+  grid.hits = (grid.hits % 4) + 1;
+  syncTools();
+  if (grid.hits === 2) toast('Each tap now puts quick hits inside one step. Tap again for more.');
+});
 $('tool-select').addEventListener('click', () => {
   roll.selecting = !roll.selecting;
   if (roll.selecting) toast('Drag a box around notes, or tap them.');
@@ -485,6 +519,8 @@ $('menu-open').addEventListener('click', () => {
   $('name').value = store.project.title;
   $('key-root').value = store.project.key.root;
   $('key-scale').value = store.project.key.scale;
+  $('swing').value = store.project.swing;
+  $('swing-value').textContent = `${Math.round(store.project.swing * 100)}%`;
   $('menu').showModal();
 });
 $('name').addEventListener('change', () => {
@@ -506,6 +542,18 @@ function setKey() {
       : p)),
   });
 }
+$('swing').addEventListener('input', () => {
+  const swing = Number($('swing').value);
+  $('swing-value').textContent = `${Math.round(swing * 100)}%`;
+  engine.hear({ ...store.project, swing });
+});
+$('swing').addEventListener('change', () => store.commit({ ...store.project, swing: Number($('swing').value) }));
+$('menu-keys').addEventListener('click', () => {
+  $('menu').close();
+  $('keys').showModal();
+});
+$('keys-list').append(...SHORTCUTS.flatMap(([keys, what]) => [
+  make('dt', { textContent: /Mac|iP/.test(navigator.platform) ? keys.replaceAll('Ctrl', '⌘') : keys }), make('dd', { textContent: what })]));
 $('key-root').addEventListener('change', setKey);
 $('key-scale').addEventListener('change', setKey);
 
@@ -638,8 +686,39 @@ $('menu-home').addEventListener('click', () => {
   $('menu').close();
   goHome();
 });
+setUpIdeas({ store, engine, editorOf: () => editor });
+setUpShare({ store, songs });
+setUpSamples({
+  store, engine,
+  openTrack(id) {
+    if (screens.current !== 'studio') openStudio();
+    openTrack(id);
+    setTab('notes');
+  },
+  isBusy: () => Boolean(coach?.active),
+});
+setUpKeyboard({
+  isOpen: () => screens.current === 'studio',
+  act(action) {
+    const on = (id) => ($(id).disabled || !$(id).offsetParent ? false : $(id).click());
+    const blocks = tab === 'song';
+    if (action === 'play') return $('play').click();
+    if (action === 'undo' || action === 'redo') return on(action === 'undo' && coach.active ? 'coach-undo' : action);
+    if (action.startsWith('tab-')) {
+      const button = $('tabs').querySelectorAll('[data-tab]')[Number(action.at(-1)) - 1];
+      return button.offsetParent ? button.click() : false;
+    }
+    if (action.startsWith('zoom')) return tab === 'notes' ? on(action) : on(action.replace('zoom', 'song'));
+    if (action === 'paste' && !blocks) return editor === roll && roll.clipboard ? void roll.paste() : false;
+    if (action === 'paste') return on('song-paste');
+    return on(`${blocks ? 'block' : 'sel'}-${action}`);
+  },
+});
 $('menu-songs').addEventListener('click', () => { $('menu').close(); songs.show(); });
-$('menu-save').addEventListener('click', () => songs.saveFile());
+$('menu-save').addEventListener('click', () => {
+  $('menu').close();
+  songs.saveFile();
+});
 
 $('home-play').addEventListener('click', () => { play(); openStudio(); });
 $('home-songs').addEventListener('click', () => songs.show());
@@ -650,6 +729,15 @@ $('home-new').addEventListener('click', async () => {
 });
 if (first.saved) $('home-text').textContent = `“${store.project.title}” is where you left it.`;
 new ResizeObserver(() => drawRing($('ring'), store.project)).observe($('ring'));
+
+const linked = await songFromLink();
+if (linked) {
+  try {
+    await songs.open(linked);
+    await saver.save();
+    toast(`“${store.project.title}” is your own copy now. Change anything.`);
+  } catch (error) { toast(error.message); }
+}
 
 setView(recall('offbeat-view') === 'full' ? 'full' : 'simple');
 document.fonts.ready.then(() => { if (current.trackId) sync(); });

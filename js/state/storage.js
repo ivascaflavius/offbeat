@@ -42,12 +42,20 @@ export const saveSong = (project, id = newId()) => saveRecord(id, { project, sav
 export const loadSong = async (id) => unwrap(id, await run('readonly', (s) => s.get(id)));
 export const deleteSong = (id) => run('readwrite', (s) => s.delete(id));
 
+/** Delete sounds that no saved song uses any more. */
+export async function tidySamples() {
+  const used = new Set((await listSongs()).flatMap((s) => s.project.samples ?? []).map((s) => `sample:${s.id}`));
+  for (const key of await run('readonly', (s) => s.getAllKeys())) {
+    if (String(key).startsWith('sample:') && !used.has(key)) await run('readwrite', (s) => s.delete(key));
+  }
+}
+
 /** Every saved song, newest first. */
 export async function listSongs() {
   const [ids, values] = await Promise.all([
     run('readonly', (s) => s.getAllKeys()), run('readonly', (s) => s.getAll()),
   ]);
-  return ids.map((id, i) => unwrap(id, values[i])).filter((s) => s.id !== COURSE).sort((a, b) => b.savedAt - a.savedAt);
+  return ids.map((id, i) => unwrap(id, values[i])).filter((s) => s.id !== COURSE && !String(s.id).startsWith('sample:')).sort((a, b) => b.savedAt - a.savedAt);
 }
 
 export async function loadLastSong() {

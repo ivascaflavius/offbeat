@@ -113,3 +113,9 @@ export function describe({ tendency, steadiness, missed, extra, score, onTime, c
 
 /** After a passed round, the next tempo. After the fastest one, the level is done. */
 export const nextTempo = (bpm) => TEMPOS[TEMPOS.indexOf(bpm) + 1] ?? null;
+
+/** Pull a time towards the grid. help: 0 leaves it alone, 1 puts it exactly on the step. */
+export const quantize = (tick, help, grid = 24) => {
+  const target = Math.round(tick / grid) * grid;
+  return Math.round(tick + (target - tick) * help);
+};

@@ -1,5 +1,5 @@
 // The Sound tab: every setting of one track, each with a plain explanation.
-import { CONTROLS, INSTRUMENTS } from '../../data/instruments.js';
+import { CONTROLS, INSTRUMENTS, PRESETS } from '../../data/instruments.js';
 import { getCurve, getTrack, withTrack } from '../state/project.js';
 import { make, press } from './dom.js';
 
@@ -36,7 +36,15 @@ export class SoundPanel {
       const row = make('label', { className: 'control' }, make('span', {}, make('b', { textContent: c.name }), ' ', about), value, input);
       return { param: c.param, text: c.about, input, value, about, row };
     });
-    this.root.replaceChildren(top, make('div', { className: 'controls' }, ...this.controls.map((c) => c.row)));
+    this.note = make('p', { className: 'sound-note' });
+    const own = INSTRUMENTS[track.instrument].params;
+    this.presets = Object.entries(PRESETS[track.instrument] ?? {}).map(([name, changes]) => {
+      const params = { ...own, ...changes };
+      return { params, button: make('button', { textContent: name, onclick: () => this.#commit(params) }) };
+    });
+    const presets = make('div', { className: 'presets' }, ...this.presets.map((p) => p.button));
+    presets.hidden = !this.presets.length;
+    this.root.replaceChildren(top, this.note, presets, make('div', { className: 'controls' }, ...this.controls.map((c) => c.row)));
   }
 
   get track() { return getTrack(this.store.project, this.trackId); }
@@ -74,6 +82,12 @@ export class SoundPanel {
     this.root.style.setProperty('--color', INSTRUMENTS[track.instrument].color);
     this.title.textContent = track.name;
     this.#syncFreeze();
+    this.note.textContent = track.note;
+    this.note.hidden = !track.note || Boolean(this.#only);
+    for (const { params, button } of this.presets) {
+      press(button, Object.keys(params).every((k) => Math.abs(params[k] - track.params[k]) < 0.005));
+      button.hidden = Boolean(this.#only);
+    }
     for (const c of this.controls) {
       const curved = Boolean(getCurve(this.store.project, track.id, c.param));
       c.row.hidden = Boolean(this.#only) && !this.#only.includes(c.param);

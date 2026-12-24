@@ -6,7 +6,7 @@ Make trance loops in the browser, even if you have never made music before. Offb
 
 ## What works now
 
-Phases 1 to 4 of the [build spec](spec/offbeat-spec.md):
+Phases 1 to 5 of the [build spec](spec/offbeat-spec.md):
 
 - **Learn:** sixteen short lessons that build one real trance track
 - **Rhythm trainer:** tap along and see whether you are early or late, with your device's delay taken into account
@@ -19,7 +19,9 @@ Phases 1 to 4 of the [build spec](spec/offbeat-spec.md):
 - **Transitions:** risers, snare rolls, reverse crashes, impacts and downlifters
 - **Files:** autosave, several songs, project files, and WAV export of a loop or the whole song
 - **Move to another app:** a pack with stems, MIDI and a notes sheet, and a step-by-step guide for GarageBand, FL Studio and others
-- **Sample song:** "Long Way Up", a complete trance track to take apart
+- **Sounds:** four drum kits, thirteen instruments with presets, and your own sound files
+- **Ideas and sharing:** variations of any pattern, songs that travel inside a link, swing, MIDI keyboards and keyboard shortcuts
+- **Sample songs:** five complete tracks in trance, house, lo-fi and hip-hop, to take apart
 
 It opens in a Simple view. **More** shows everything.
 
@@ -37,7 +39,7 @@ Then open http://localhost:8000. The logic checks run with `npm test`, and the s
 
 | Folder | Contents |
 | --- | --- |
-| `data/` | Instrument settings, the starter loop, the sample song and the lessons. Change the sounds here. |
+| `data/` | Instrument settings, the starter loop, the sample songs and the lessons. Change the sounds here. |
 | `js/state/` | Project format, arranging, undo, autosave |
 | `js/audio/` | Synth, drums, transitions, mixer, playback, rendering and Freeze |
 | `js/editor/` | Timeline, beat grid, piano roll and curves |

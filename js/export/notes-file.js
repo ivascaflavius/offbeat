@@ -37,6 +37,7 @@ export function writeNotes(project, { stems = [], wet = true } = {}) {
     project.title,
     '',
     `Tempo      ${project.bpm} BPM, 4/4`,
+    ...(project.swing ? [`Swing      ${percent(project.swing)}`] : []),
     `Key        ${project.key.root} ${project.key.scale}`,
     `Length     ${Math.ceil(songEnd(project) / BAR)} bars, ${clock(seconds(songEnd(project)))}`,
   ];

@@ -57,7 +57,7 @@ function withPart(project, id, name, instrument, { volume = 0.75, bars = 4, para
     ...project,
     tracks: [...project.tracks, {
       id, name, instrument, params: { ...INSTRUMENTS[instrument].params, ...params },
-      volume, pan: 0, mute: false, solo: false, frozen: false,
+      volume, pan: 0, mute: false, solo: false, note: '', frozen: false,
     }],
     patterns: [...project.patterns, { id: main(id), track: id, length: bars * BAR, notes: [] }],
     blocks: [...project.blocks, { id: `${id}-b`, track: id, pattern: main(id), start: 0, length: 4 * BAR, offset: 0 }],
@@ -91,11 +91,11 @@ export function newCourse() {
     loop: { start: 0, length: 4 * BAR, on: true },
     tracks: [{
       id: 'drums', name: 'Drums', instrument: 'trance-kit', params: { ...INSTRUMENTS['trance-kit'].params },
-      volume: 0.85, pan: 0, mute: false, solo: false, frozen: false,
+      volume: 0.85, pan: 0, mute: false, solo: false, note: '', frozen: false,
     }],
     patterns: [{ id: main('drums'), track: 'drums', length: BAR, notes: [] }],
     blocks: [{ id: 'drums-b', track: 'drums', pattern: main('drums'), start: 0, length: 4 * BAR, offset: 0 }],
-    automation: [], sections: [],
+    automation: [], sections: [], samples: [],
   };
 }
 

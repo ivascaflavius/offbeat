@@ -260,7 +260,7 @@ export function addTrack(project, instrument) {
       ...project,
       tracks: [...project.tracks, {
         id, name: same ? `${preset.name} ${same + 1}` : preset.name, instrument, params: { ...preset.params },
-        volume: 0.7, pan: 0, mute: false, solo: false, frozen: false,
+        volume: 0.7, pan: 0, mute: false, solo: false, note: '', frozen: false,
       }],
       patterns: [...project.patterns, { id: pattern, track: id, length, notes: [] }],
       blocks: [...project.blocks, {

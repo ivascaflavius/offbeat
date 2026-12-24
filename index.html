@@ -137,6 +137,9 @@
           <button id="tool-key" type="button" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg><span>In key</span></button>
           <button id="tool-chord" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg><span>Chord</span></button>
           <button id="tool-soft" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19v-5M12 19V9M19 19V4"/></svg><span>Soft hits</span></button>
+          <button id="tool-roll" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v14M10 5v14M15 5v14M20 5v14"/></svg><span id="tool-roll-label">1 hit</span></button>
+          <button id="tool-sample" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Add a sound</span></button>
+          <button id="tool-idea" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M8 14a6 6 0 1 1 8 0c-.8.7-1 1.300-1 2H9c0-.7-.2-1.300-1-2"/></svg><span>Idea</span></button>
           <button id="tool-pads" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg><span>Play live</span></button>
           <button id="tool-repeat" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12V9a3 3 0 0 1 3-3h12m-3-3 3 3-3 3M20 12v3a3 3 0 0 1-3 3H5m3 3-3-3 3-3"/></svg><span>Repeat bar</span></button>
           <button id="zoom-out" type="button" aria-label="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 20 20M8 10.5h5"/></svg><span>Out</span></button>
@@ -162,6 +165,7 @@
           <div class="pads-keys" id="pads-keys"></div>
           <div class="pads-more">
             <button id="pads-click" type="button" aria-pressed="false">Click</button>
+            <button id="pads-midi" type="button" hidden>MIDI keyboard</button>
             <label><span>Timing help</span><input id="pads-help" type="range" min="0" max="1" step="0.05" value="1"></label>
           </div>
         </div>
@@ -220,12 +224,15 @@
         <select id="key-scale" aria-label="Scale"><option value="minor">minor, darker</option><option value="major">major, brighter</option></select></div>
       <small>Changing the key moves your notes to fit it.</small>
     </div>
+    <label class="field"><span>Swing <output id="swing-value"></output></span><input id="swing" type="range" min="0" max="1" step="0.01"></label>
     <div class="field"><span>Controls</span><div class="segments" id="views"></div></div>
     <div class="stack">
       <button id="menu-why" type="button">Why does this work?</button>
       <button id="menu-songs" type="button">All songs</button>
+      <button id="menu-share" type="button">Share a link</button>
       <button id="menu-move" type="button">Move to another music app</button>
       <button id="menu-save" type="button">Save a project file</button>
+      <button id="menu-keys" class="mouse-only" type="button">Keyboard shortcuts</button>
       <button id="menu-home" type="button">Home</button>
       <button class="solid" type="button" data-close>Done</button>
     </div>
@@ -240,14 +247,45 @@
   <dialog id="songs" aria-labelledby="songs-title">
     <h2 id="songs-title" tabindex="-1" autofocus>Songs</h2>
     <div id="songs-mine"></div>
+    <h3>Sample songs</h3>
+    <p class="note">Complete songs to take apart. Each opens as your own copy.</p>
+    <div class="list" id="songs-samples"></div>
     <h3>Start something</h3>
     <div class="list">
-      <button id="new-sample" type="button"><b>Long Way Up</b><small>A complete five-minute trance track to take apart. Opens as your own copy.</small></button>
       <button id="new-demo" type="button"><b>Starter loop</b><small>Four bars with every part filled in.</small></button>
       <button id="new-empty" type="button"><b>Empty loop</b><small>Five tracks, no notes.</small></button>
       <button id="open-file" type="button"><b>Open a project file</b><small>One you saved from Offbeat.</small></button>
     </div>
     <input id="file" type="file" accept=".json,application/json" hidden>
+    <button class="solid wide" type="button" data-close>Close</button>
+  </dialog>
+
+  <dialog id="share" aria-labelledby="share-title">
+    <h2 id="share-title" tabindex="-1" autofocus>Share this song</h2>
+    <label class="field" id="share-field"><span>Link</span><input id="share-link" type="text" readonly></label>
+    <p class="note" id="share-note"></p>
+    <div class="stack">
+      <button id="share-send" class="solid" type="button">Send</button>
+      <button id="share-copy" type="button">Copy the link</button>
+      <button id="share-file" type="button">Save a project file</button>
+      <button type="button" data-close>Close</button>
+    </div>
+  </dialog>
+
+  <dialog id="ideas" aria-labelledby="ideas-title">
+    <h2 id="ideas-title" tabindex="-1" autofocus>Ideas</h2>
+    <p class="note">Tap one to hear it in your song. Nothing changes until you keep it.</p>
+    <div class="list tight" id="ideas-list"></div>
+    <div class="stack">
+      <button id="ideas-keep" class="solid" type="button">Keep this one</button>
+      <button id="ideas-more" type="button">Other ideas</button>
+      <button type="button" data-close>Close</button>
+    </div>
+  </dialog>
+
+  <dialog id="keys" aria-labelledby="keys-title">
+    <h2 id="keys-title" tabindex="-1" autofocus>Keyboard shortcuts</h2>
+    <dl id="keys-list"></dl>
     <button class="solid wide" type="button" data-close>Close</button>
   </dialog>
 
@@ -260,6 +298,7 @@
   <dialog id="track-edit" aria-labelledby="track-edit-title">
     <h2 id="track-edit-title" tabindex="-1" autofocus>Track</h2>
     <label class="field"><span>Name</span><input id="track-name" type="text" maxlength="40" autocomplete="off"></label>
+    <label class="field"><span>Instrument</span><select id="track-instrument"></select></label>
     <div class="stack">
       <button id="track-delete" type="button">Delete track</button>
       <button class="solid" type="button" data-close>Done</button>
@@ -294,6 +333,7 @@
     </div>
   </dialog>
 
+  <input id="sample-file" type="file" accept="audio/*" multiple hidden>
   <div id="toast" class="toast" role="status" aria-live="polite"><span></span><button type="button" hidden></button></div>
 </body>
 </html>

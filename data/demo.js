@@ -55,12 +55,13 @@ function build(title, notes) {
     loop: { start: 0, length, on: true },
     tracks: TRACKS.map(([id, name, instrument, volume]) => ({
       id, name, instrument, params: { ...INSTRUMENTS[instrument].params },
-      volume, pan: 0, mute: false, solo: false, frozen: false,
+      volume, pan: 0, mute: false, solo: false, note: '', frozen: false,
     })),
     patterns: TRACKS.map(([id]) => ({ id: `${id}-1`, track: id, length, notes: notes[id] ?? [] })),
     blocks: TRACKS.map(([id]) => ({ id: `${id}-b`, track: id, pattern: `${id}-1`, start: 0, length, offset: 0 })),
     automation: [],
     sections: [],
+    samples: [],
   };
 }
 

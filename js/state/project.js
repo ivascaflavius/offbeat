@@ -9,7 +9,7 @@ export const PATTERN_BARS = [1, 2, 4, 8];
 export const BPM_MIN = 60;
 export const BPM_MAX = 180;
 
-export const LIMITS = { tracks: 16, patterns: 512, blocks: 2048, notes: 20000, points: 2000, bars: 256 };
+export const LIMITS = { tracks: 16, patterns: 512, blocks: 2048, notes: 20000, samples: 24, points: 2000, bars: 256 };
 
 export const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 export const secondsPerTick = (bpm) => 60 / bpm / PPQ;
@@ -164,7 +164,7 @@ export function checkProject(raw, instruments) {
     return {
       id: String(t.id), name: text(t.name, 40, 'Track'), instrument: t.instrument, params,
       volume: num(t.volume, 0, 1, 0.8), pan: num(t.pan, -1, 1, 0),
-      mute: t.mute === true, solo: t.solo === true, frozen: t.frozen === true,
+      mute: t.mute === true, solo: t.solo === true, note: text(t.note, 200, ''), frozen: t.frozen === true,
     };
   });
 
@@ -215,6 +215,11 @@ export function checkProject(raw, instruments) {
     .map((x) => ({ name: text(x?.name, 30, 'Section'), start: int(x?.start, 0, maxTick, 0) }))
     .sort((a, b) => a.start - b.start);
 
+  const pitches = new Set();
+  const samples = (Array.isArray(raw.samples) ? raw.samples : []).slice(0, LIMITS.samples)
+    .map((x) => ({ id: String(x?.id), name: text(x?.name, 40, 'Sound'), pitch: int(x?.pitch, 0, 127, 60), seconds: num(x?.seconds, 0, 600, 1) }))
+    .filter((x) => /^[a-f0-9]{16}$/.test(x.id) && !pitches.has(x.pitch) && pitches.add(x.pitch));
+
   const loopStart = int(raw.loop?.start, 0, maxTick - BAR, 0);
   return {
     format: 'offbeat', version: 1,
@@ -231,6 +236,6 @@ export function checkProject(raw, instruments) {
       length: int(raw.loop?.length, BEAT, maxTick - loopStart, 4 * BAR),
       on: raw.loop?.on !== false,
     },
-    tracks, patterns, blocks, automation, sections,
+    tracks, patterns, blocks, automation, sections, samples,
   };
 }

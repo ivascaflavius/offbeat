@@ -2,12 +2,21 @@
 import { INSTRUMENTS } from '../../data/instruments.js';
 import { demoProject, emptyProject } from '../../data/demo.js';
 import { longWayUp } from '../../data/long-way-up.js';
+import { cornerLights, longShadows, nightTrain, rainOnGlass } from '../../data/more-songs.js';
+import { samples } from '../audio/samples.js';
 import { checkProject } from '../state/project.js';
-import { deleteSong, listSongs } from '../state/storage.js';
+import { deleteSong, listSongs, tidySamples } from '../state/storage.js';
 import { download, fileName } from '../export/wav.js';
 import { $, make, toast } from './dom.js';
 
-const MAX_FILE = 5 * 1024 * 1024;
+const MAX_FILE = 60 * 1024 * 1024; // room for samples
+const SAMPLES = [
+  [longWayUp, 'Long Way Up', 'Uplifting trance, 138 BPM. A long build and a big drop.'],
+  [nightTrain, 'Night Train', 'Progressive trance, 126 BPM. Slow changes and long lines.'],
+  [cornerLights, 'Corner Lights', 'House, 122 BPM. Piano chords off the beat.'],
+  [rainOnGlass, 'Rain on Glass', 'Lo-fi, 76 BPM. Swung drums and jazzy chords.'],
+  [longShadows, 'Long Shadows', 'Hip-hop, 88 BPM. A hard beat and one short loop.'],
+];
 const check = (raw) => checkProject(raw, INSTRUMENTS);
 
 export function setUpSongs({ store, saver, onOpen }) {
@@ -40,6 +49,7 @@ export function setUpSongs({ store, saver, onOpen }) {
           return;
         }
         await deleteSong(id);
+        tidySamples().catch(() => {});
         if (id === saver.id) await saver.open(check(demoProject()));
         refresh();
       };
@@ -54,7 +64,8 @@ export function setUpSongs({ store, saver, onOpen }) {
     $('songs').showModal();
   }
 
-  $('new-sample').addEventListener('click', () => open(longWayUp()));
+  $('songs-samples').append(...SAMPLES.map(([song, title, about]) => make('button', { onclick: () => open(song()) },
+    make('b', { textContent: title }), make('small', { textContent: about }))));
   $('new-demo').addEventListener('click', () => open(demoProject()));
   $('new-empty').addEventListener('click', () => open(emptyProject()));
   $('open-file').addEventListener('click', () => $('file').click());
@@ -66,7 +77,9 @@ export function setUpSongs({ store, saver, onOpen }) {
       if (file.size > MAX_FILE) throw new Error('This file is too big to be an Offbeat project.');
       let raw = null;
       try { raw = JSON.parse(await file.text()); } catch { /* checkProject explains */ }
-      await open(raw);
+      const { sounds, ...project } = raw ?? {};
+      if (sounds) await samples.unpack(sounds, check(project));
+      await open(project);
     } catch (error) {
       toast(error.message);
     }
@@ -74,9 +87,11 @@ export function setUpSongs({ store, saver, onOpen }) {
 
   return {
     show,
+    open,
     startEmpty: () => open(emptyProject()),
-    saveFile() {
-      const json = JSON.stringify(store.project);
+    async saveFile() {
+      const { project } = store;
+      const json = JSON.stringify(project.samples.length ? { ...project, sounds: await samples.pack(project) } : project);
       download(new Blob([json], { type: 'application/json' }), fileName(store.project.title, 'offbeat.json'));
       toast('Project file saved.');
     },
