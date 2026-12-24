@@ -4,3 +4,7 @@
 
 # macOS
 .DS_Store
+
+# Tests
+node_modules/
+tests/out/

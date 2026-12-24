@@ -1,0 +1,83 @@
+# Runs the tests on every push, and publishes main to GitHub Pages if they pass.
+# Needs Settings > Pages > Source set to "GitHub Actions".
+name: Test and publish
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  logic:
+    name: Logic
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm test
+
+  browser:
+    name: Browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
+      # A picture of every screen that failed.
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: failed-screens
+          path: tests/out
+          if-no-files-found: ignore
+
+  publish:
+    name: Publish
+    needs: [logic, browser]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url || steps.again.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      # `npm test` checks that nothing the app needs is missing from these lines.
+      - run: mkdir _site && cp -r index.html manifest.webmanifest sw.js LICENSE css data fonts icons js _site/
+      - run: mkdir _site/art && cp art/cover.png _site/art/
+      # Every publish is a new build, so open copies notice the update.
+      - run: sed -i "s/const BUILD = 'dev'/const BUILD = '${GITHUB_SHA}'/" _site/sw.js && grep -q "$GITHUB_SHA" _site/sw.js
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+      # GitHub sometimes needs a moment before it finds what was just uploaded,
+      # so a deploy that fails gets one more try.
+      - id: deploy
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+      - if: steps.deploy.outcome == 'failure'
+        run: sleep 30
+      - id: again
+        if: steps.deploy.outcome == 'failure'
+        uses: actions/deploy-pages@v5

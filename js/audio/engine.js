@@ -7,6 +7,7 @@ import { Performer } from './performer.js';
 const LOOKAHEAD = 0.15;
 const START_DELAY = 0.06;
 const FREEZE_DELAY = 400;
+const SLEEP_AFTER = 45_000; // silent for this long, the audio hardware is let go
 const STRUGGLE = 0.06; // seconds of missing sound in one check that count as falling behind
 
 export class Engine extends EventTarget {
@@ -21,6 +22,9 @@ export class Engine extends EventTarget {
   #anchors = []; // moments where song tick and time are both known: starts, tempo changes, loop jumps
   #endsAt = Infinity;
   #health = null;
+  #sleepTimer = 0;
+  /** Set by the rhythm trainer, which plays its own sounds, so the audio stays on. */
+  inUse = false;
   playing = false;
   metronome = false;
   startTick = 0;
@@ -57,8 +61,19 @@ export class Engine extends EventTarget {
       this.#worker.onmessage = () => this.#wake();
       this.#freeze();
     }
+    this.#sleepLater();
     return this.#ctx.state === 'running' ? Promise.resolve() : this.#ctx.resume();
   }
+
+  /** An open audio context uses power even in silence. The next sound wakes it up again. */
+  #sleepLater() {
+    clearTimeout(this.#sleepTimer);
+    this.#sleepTimer = setTimeout(() => {
+      if (this.playing || this.inUse) this.#sleepLater();
+      else this.#ctx.suspend().catch(() => {});
+    }, SLEEP_AFTER);
+  }
+  get asleep() { return this.#ctx?.state === 'suspended'; }
 
   /** Call from a click so later sounds are allowed, on iPhones in particular. */
   unlock() { this.#open().catch(() => {}); }

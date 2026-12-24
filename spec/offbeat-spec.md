@@ -1,6 +1,6 @@
-# Offbeat build spec
+# Offbeat spec
 
-Dec 23, 2026 · @Flavius Ivasca
+How the app works and why. Change it together with the code.
 
 ## What Offbeat is
 
@@ -37,37 +37,40 @@ The learning curve stays flat because all three parts use the same editor and th
 
 ### How help fades
 
-| Stage | What is visible | Notes | Timing |
+| Where | What is visible | Notes | Timing |
 | --- | --- | --- | --- |
-| 1. First loop | Beat grid, Play, tempo | Drums only | Always on the grid |
-| 2. Groove | Adds bass, chords and melody | Only notes in the key | Full snap |
-| 3. Sound | Adds instrument knobs and Pump | Only notes in the key | Snap strength slider |
-| 4. Full track | Adds timeline, mixer and automation | All notes, key highlighted | Snap strength slider |
-| 5. Move | Everything, plus export | All notes, highlight optional | Snap can be off |
+| First lessons | Beat grid, Play, tempo | Drums only | On the grid |
+| Groove lessons | Adds bass, chords and melody | Only notes in the key | On the grid |
+| Sound lessons | Adds the sound controls | Only notes in the key | On the grid |
+| Song lessons | Adds the timeline, curves and mixer | Only notes in the key | On the grid |
+| Studio | Everything | “In key” can be switched off | Timing help from 0 to 100% when playing live |
 
-In Studio, a **Simple / Full** switch does the same job. Simple shows the stage 2 controls, and Full shows everything. Switching never changes the project.
+In the Studio, a **Simple / Full** switch does the same job. Simple hides Sound, Curves and a few block tools, and Full shows everything. Switching never changes the project. **More** in the tab bar opens Full.
 
 ## Screens and controls
 
-There are five screens, designed for a phone first and widened for tablet and desktop.
-
 | Screen | Purpose |
 | --- | --- |
-| Home | A large Play button on a ready loop, then Continue, Learn, Make and Songs |
+| Home | A large Play button on a ready loop, then Learn, Songs, New loop and About |
 | Learn | The path, with the next lesson highlighted |
-| Rhythm | The timing trainer |
-| Studio | Timeline, beat grid, piano roll, sound panel and mixer |
-| Songs | The learner’s projects and the sample songs |
+| Rhythm trainer | Tapping in time |
+| Studio | Timeline, beat grid, piano roll, sound, curves and mixer |
+| Move your song | The export pack and a guide for the chosen app |
+
+Songs, sharing, export and the other choices are dialogs on top of a screen. Back closes the dialog, then returns to the screen before. On Home it leaves as usual.
 
 ### Layout
 
-- **Phone:** one Studio panel at a time, with tabs at the bottom. The transport bar stays visible.
-- **Tablet:** timeline above, selected editor below.
-- **Desktop and ultrawide:** timeline, editor and sound panel together. Extra width shows more bars, not larger controls.
+- **Phone:** the timeline on top, one panel below it, and tabs at the bottom. The transport bar stays visible.
+- **Phone on its side:** timeline and panel next to each other.
+- **Tablet and computer:** the same parts with more room. Extra width shows more bars, not larger controls.
+- **Dialogs:** the title and the closing button stay in view while the middle scrolls.
+
+Every screen fits from 320 × 568 to 2560 × 1080.
 
 ### Editing gestures
 
-Everything works by touch or mouse. No action depends on a keyboard, a right-click or hover.
+Everything works by touch or mouse. No action depends on a keyboard, a right-click or hover. Computers also get shortcuts, listed in the song menu: Space plays, and undo, copy, paste, duplicate, delete, zoom and the tabs have the usual keys.
 
 | Action | Touch | Mouse |
 | --- | --- | --- |
@@ -84,7 +87,7 @@ Touch targets are at least 44 px. Notes drawn smaller than that get a larger inv
 
 ### Look
 
-True black background for OLED screens, one colour per instrument type, and strong contrast. Colours are always paired with a label or icon. Animation follows the beat and respects the reduced-motion setting.
+True black background for OLED screens, one colour per instrument type, and strong contrast. Colours are always paired with a label or icon. The reduced-motion setting is respected.
 
 ## Learn: the trance path
 
@@ -128,14 +131,14 @@ Lesson 13 uses a 64-bar layout, about 1:53 at 136 BPM: intro 8, groove 8, breakd
 
 The trainer teaches timing by tapping along and showing whether each tap was early, on time or late.
 
-- **Calibration first.** The learner taps to 16 clicks. The first 4 are ignored, and the median offset of the rest is stored for that audio output. A “changed headphones?” button repeats it.
+- **Calibration first.** The learner taps to 16 clicks. The first 4 are ignored, and the median offset of the rest is stored for that audio output. “Changed headphones?” repeats it.
 - **Scoring.** Within 40 ms is on time, within 80 ms is close. The result shows a tendency, such as “usually 25 ms early”, never a fail screen.
 - **Levels.** Steady pulse, clap on 2 and 4, off-beats, eighth notes, simple syncopation, then sixteenth notes. Each starts at 90 BPM and works up to 136.
 - **Fading clicks.** Later rounds mute the click for a bar, so the learner has to hold the beat alone.
 
 ## Make: the Studio
 
-The Studio must be able to produce a complete 5–6 minute track without outside tools.
+The Studio can produce a complete 5–6 minute track without outside tools.
 
 ### Timeline
 
@@ -143,18 +146,20 @@ The Studio must be able to produce a complete 5–6 minute track without outside
 - Blocks hold patterns. Editing a pattern updates every copy, and **Make unique** separates one.
 - Move, copy, paste, duplicate, split, loop, resize and delete blocks
 - Named section markers, such as Breakdown and Drop, that move with their blocks
-- Loop region, play from here, and a metronome
+- Loop region and play from here
 
 ### Beat grid and piano roll
 
-- Beat grid with 16 or 32 steps, step volume, swing and repeat hits for rolls
-- Piano roll with multi-select, transpose, length, velocity and snap from 1/4 to 1/32
-- Scale lock or scale highlight, chord stamps and an arpeggiator
-- Live recording from on-screen pads, using the calibrated latency and the snap slider
+- Patterns of 1 to 8 bars
+- Beat grid with loud and soft hits, and 1 to 4 hits inside one step for rolls
+- Piano roll with drag to move and stretch, and selection of several notes. Zooming in or out changes the grid from beats to 32nd notes.
+- “In key” shows only notes of the song’s key. Chord stamps add three notes, and Arpeggio turns a chord into a run.
+- Swing for the whole song, applied when playing and exporting. The notes themselves stay on the grid.
+- **Play live** records from on-screen pads or a MIDI keyboard, with a metronome and a timing help slider, and uses the measured delay
 
 ### Sound and mix
 
-- Eight knobs for each synth: Filter, Resonance, Attack, Release, Detune, Reverb, Echo and Pump
+- Up to ten controls for each synth, with 3–5 presets: Filter, Resonance, Attack, Release, Detune, Reverb, Echo and Pump, and for the supersaw also Saws and Width
 - Mixer with volume, pan, mute, solo and level meters
 - Automation curves for volume, filter, reverb and echo, drawn in the Curves tab
 - A limiter on the master, always on, so nothing clips harshly
@@ -163,7 +168,11 @@ The Studio must be able to produce a complete 5–6 minute track without outside
 
 ### Getting unstuck
 
-**Give me an idea** offers three variations of the selected pattern that stay in key. They come from a seeded generator, so the same seed gives the same result. The original is kept until the learner picks one.
+**Give me an idea** offers three variations of the selected pattern that stay in key. They come from a seeded generator, so the same seed gives the same result. Each can be heard in the song before keeping it, and nothing changes until then.
+
+### Own samples
+
+A “My samples” track plays sound files chosen from the device or dropped on the page. Each gets its own row. A sample can be 12 MB and one minute long, and a song can have 24. They stay on the device and travel inside the project file, but not in a share link.
 
 ### Sample songs
 
@@ -177,14 +186,14 @@ All built-in sounds are generated with the Web Audio API. That keeps the site sm
 
 | Group | Sounds | Method |
 | --- | --- | --- |
-| Drum kits | Trance, house, hip-hop, lo-fi | Shaped oscillators and noise |
+| Drum kits | Trance, house, hip-hop, lo-fi | Oscillators and noise, rendered once per kit |
 | Bass | Offbeat bass, sub, acid | Saw, sine or square with filter |
 | Synths | Supersaw lead, pluck, warm pad | Up to 7 detuned saws per voice |
-| Keys | Piano, electric piano, bells | FM and additive synthesis |
+| Keys | Piano, electric piano, bells | Additive synthesis and FM |
 | Other | Guitar, strings | Plucked-string model, layered saws |
 | Transitions | Riser, downlifter, crash, impact, snare roll | Filtered noise and pitch sweeps |
 
-Generated piano and guitar sound stylised, not realistic, and that is accepted. Each instrument has 3–5 presets.
+Generated piano and guitar sound stylised, not realistic, and that is accepted. 
 
 ### Signal path
 
@@ -204,13 +213,14 @@ Pump is a gain curve triggered by the kick pattern, not a real compressor. It is
 
 ### One engine for playback and export
 
-Build the audio graph with functions that take a context as an argument. Playback passes an `AudioContext`, and export and Freeze pass an `OfflineAudioContext`. This is what keeps the exported file the same as what was heard.
+The audio graph is built by functions that take a context as an argument. Playback passes an `AudioContext`, and export and Freeze pass an `OfflineAudioContext`. This keeps the exported file the same as what was heard.
 
 ### Performance
 
 - Cap voices at 48 on phones and 96 on desktop. When full, fade out the quietest releasing voice over 5 ms.
 - Ramp every gain change to prevent clicks.
 - If playback falls behind, suggest freezing the heaviest track.
+- After 45 silent seconds the audio context is suspended, because an open one uses power. The next sound wakes it.
 
 ## Move: into a real DAW
 
@@ -224,7 +234,7 @@ The learner leaves with their own song, already split into parts, and a guide th
 | Move pack | ZIP with stems, MIDI and a notes file | Continuing in a DAW |
 | Project | One `.offbeat.json` file | Backup, or moving between devices |
 
-- **Stems:** one WAV per track, all starting at bar 1 and equal in length, so they line up when dropped in. Offer them with or without effects.
+- **Stems:** one WAV per track, all starting at bar 1 and equal in length, so they line up when dropped in. They come with or without effects.
 - **MIDI:** a standard type 1 file with tempo, track names, notes and velocities.
 - **Notes file:** BPM, key, chords, section positions by bar, and the knob settings of each sound.
 
@@ -251,7 +261,7 @@ Each guide is a checklist to follow beside the DAW, with the learner’s own BPM
 4. Rebuild Pump and the filter sweep with the DAW’s own tools.
 5. Add one thing Offbeat cannot do.
 
-The first guides cover GarageBand on Mac, GarageBand on iPhone and iPad, FL Studio, and a general one for any DAW. All of them use stems and MIDI: GarageBand on iPhone and iPad imports multitrack MIDI as Keyboard tracks, as long as the song section is set to Automatic. Check every menu name against the current version of each DAW before publishing its guide.
+The first guides cover GarageBand on Mac, GarageBand on iPhone and iPad, FL Studio, and a general one for any DAW. All of them use stems and MIDI: GarageBand on iPhone and iPad imports multitrack MIDI as Keyboard tracks, as long as the song section is set to Automatic. Menu names change between versions, so check them now and then.
 
 ## Technical design
 
@@ -259,19 +269,22 @@ Offbeat is a static site of native ES modules with no framework, build step, bac
 
 ```
 offbeat/
-  index.html
-  css/            tokens, layout, screens
+  index.html      every screen and dialog
+  css/            colours and font, then layout
   js/
-    app.js        start-up and screen switching
-    state/        project store, commands, undo, storage
-    audio/        context, scheduler, voices, drums, effects, render
-    editor/       timeline, beat grid, piano roll, mixer, sound panel
-    learn/        lesson runner, checks, rhythm trainer
-    export/       wav, midi, zip, notes file
-    music/        scales, chords, idea generator
-  data/           lessons, presets, sample songs, DAW guides
-  tests/          browser test page for music, timing and export code
-  sw.js           offline cache
+    app.js        start-up, and the Studio
+    state/        project, arranging, undo, storage, share links
+    audio/        engine, synths, drums, transitions, mixer, rendering
+    editor/       timeline, beat grid, piano roll, curves
+    learn/        lessons and rhythm trainer
+    export/       WAV, MIDI, ZIP, notes file
+    music/        scales, chords, ideas, explanations
+    ui/           screens, panels, dialogs
+  data/           instruments, presets, songs, lessons, guides
+  art/            cover
+  icons/
+  tests/          logic, and browser/ for the real page
+  sw.js           offline copy
   manifest.webmanifest
 ```
 
@@ -287,106 +300,66 @@ Time is stored in whole ticks, 96 per quarter note, so a sixteenth is 24 ticks a
   "bpm": 136,
   "swing": 0,
   "key": { "root": "A", "scale": "minor" },
+  "loop": { "start": 0, "length": 1536, "on": true },
   "tracks": [
-    { "id": "t1", "name": "Bass", "instrument": "offbeat-bass",
+    { "id": "bass", "name": "Bass", "instrument": "offbeat-bass",
       "params": { "filter": 0.4, "pump": 0.7 },
-      "volume": 0.8, "pan": 0, "mute": false, "solo": false }
+      "volume": 0.8, "pan": 0, "mute": false, "solo": false, "note": "", "frozen": false }
   ],
   "patterns": [
-    { "id": "p1", "length": 384,
+    { "id": "bass-1", "track": "bass", "length": 384,
       "notes": [{ "pitch": 45, "start": 48, "length": 36, "velocity": 0.9 }] }
   ],
-  "blocks": [{ "track": "t1", "pattern": "p1", "start": 0, "length": 1536 }],
-  "automation": [],
-  "sections": [{ "name": "Intro", "start": 0 }]
+  "blocks": [{ "id": "b1", "track": "bass", "pattern": "bass-1", "start": 0, "length": 1536, "offset": 0 }],
+  "automation": [{ "track": "bass", "param": "filter", "points": [{ "tick": 0, "value": 0.2 }] }],
+  "sections": [{ "name": "Intro", "start": 0 }],
+  "samples": [{ "id": "32afd698cc24e969", "name": "my hit", "pitch": 72, "seconds": 0.5 }]
 }
 ```
 
-- Every change goes through a command that can be undone. A drag counts as one step.
+- Projects are never changed in place. Every edit makes a new one, which is what makes undo exact. A drag counts as one step.
 - Check opened files before loading: format, version, value ranges and size. Show names as text, never as HTML.
 - A new format version must include an upgrade from the previous one.
 
 ### Storage and sharing
 
 - Save projects in IndexedDB, one second after the last edit, and ask the browser for persistent storage.
-- Browsers can clear site data, Safari in particular. Remind the learner to download a project file after a long session.
-- Share small songs as compressed project data after `#` in the link. If the link passes 8,000 characters, offer the file.
-- Imported samples stay on the device, and are included in the project file on request.
+- Browsers can clear site data, Safari in particular. About says so and recommends project files.
+- A share link holds the compressed song after `#`, which never reaches a server. If the link passes 8,000 characters, the project file is offered instead. An opened link becomes a new song, and is checked like any file from a stranger.
+- A project file includes the song’s own samples. Samples that no song uses are deleted with the last song that did.
+- Every key and cache name starts with `offbeat`, because all sites of one GitHub account share their storage.
 
 ### Browser behaviour
 
 - Audio starts only after a tap, so Home opens with a Play button.
 - Resume audio after calls, locked screens and switched outputs. Stop playback when a phone hides the page.
-- Support current Chrome, Edge, Firefox and Safari. Hide features a browser lacks, such as MIDI keyboards in Safari.
+- Support current Chrome, Edge, Firefox and Safari. Features a browser lacks, such as MIDI keyboards in Safari, are hidden.
+- Keep the screen lit while music plays, in lessons and in the rhythm trainer, until 15 minutes pass without a touch.
 - Request the playback audio session where supported, so an iPhone’s silent switch does not mute the app.
 
-## Build phases
+## Publishing and updates
 
-Each phase ends with something usable. Do not start the next one until its checks pass, even if all phases are built in one run.
+- **One build at a time.** The service worker saves every file of a build together and serves only those, so files of two versions never mix. After the first visit the app opens and plays offline.
+- **Updates wait.** A new build downloads in the background. An Update button then appears on Home, never in the middle of a song. If Offbeat is open in another tab, it asks to close that one first.
+- **Installing** is offered on Home where the browser allows it. iPhones and iPads get the steps instead.
+- **GitHub Actions** runs the logic and browser tests on every push, and publishes `main` only if they pass. It stamps the commit into `sw.js`, which is how open copies notice a new build.
+- `APP_VERSION` in `js/version.js` is what people see in About. It rises for a release worth a number.
 
-### Phase 1: A loop that sounds good
+## Tests
 
-Audio engine, trance kit, offbeat bass, supersaw, pluck, pad, beat grid, piano roll, master volume, undo, autosave and WAV export of a loop.
+| Command | What it checks |
+| --- | --- |
+| `npm test` | Lessons, rhythm scoring, chords, ideas, the sample songs, MIDI, ZIP, share links, and that the offline list and version numbers are complete |
+| `npm run test:browser` | Rendered sound and timing, all sixteen lessons, saving, share links, Back, offline use, updating, and every screen at ten sizes |
 
-- [ ] A 10-minute loop on a phone has no drift, clicks or dropped notes
-- [x] Rendered note starts are within 1 ms of their calculated time
-- [ ] The exported loop sounds the same as playback
-- [ ] A beat and bassline can be made on a phone without zooming the page
-- [x] **Listening check:** the kick, bass and supersaw sound good on headphones
+These need a person, a real device or another app, and are worth repeating after a change that touches them:
 
-### Phase 2: A full track
-
-Timeline, patterns, sections, mixer, effects, Pump, automation, transition sounds, Freeze, project files and the uplifting trance sample song.
-
-- [ ] The sample song plays from start to end on a phone without dropouts
-- [ ] A 5-minute song exports on phone, tablet and laptop
-- [x] Undo and redo return exactly the same project data
-- [x] A saved project file reopens unchanged in another browser
-- [x] **Listening check:** the drop feels bigger than the breakdown
-
-### Phase 3: Learn
-
-Home, Learn and Rhythm screens, lesson runner, all 16 lessons, rhythm trainer, fading help and the “Why does this work?” explanations. Also the Studio tools the lessons rely on: chord stamps, arpeggios, a metronome, and live recording from on-screen pads with a snap strength slider.
-
-- [x] Every lesson can be completed, skipped, repeated and resumed
-- [x] Every lesson's finished layer passes that lesson's own checks
-- [x] Even taps score as steady after calibration, whatever the delay
-- [ ] Someone who has never used a DAW finishes lesson 1 without help
-- [ ] That person has a loop they like within 5 minutes
-
-### Phase 4: Move
-
-Stems, MIDI, notes file, Move pack and the four DAW guides. Lesson 16 exports the pack and opens a guide.
-
-- [x] Stems all start at bar 1 and have the same length
-- [x] The MIDI file has the right tempo, names and notes
-- [ ] The pack opens correctly in GarageBand and FL Studio
-- [ ] A learner rebuilds their track by following the guide
-
-### Phase 5: More to play with
-
-The other four sample songs, remaining instruments and kits, presets, own samples, share links, idea generator, swing, drum rolls, MIDI keyboards and optional desktop shortcuts.
-
-- [x] A share link reopens the same song on another device
-- [x] An imported sample survives closing the browser and moving in a project file
-
-### Phase 6: Release
-
-What a published app needs, following the responsive web app guide.
-
-- **Install and offline:** a manifest, PNG icons, a service worker that saves one whole build at a time, and an Update button that appears on Home only, never in the middle of a song
-- **On a phone:** Back closes a dialog or returns to the screen before instead of leaving; the screen stays lit while music plays or a lesson is open; audio sleeps when idle
-- **About screen:** how it was made, source code, privacy, credits, licence and version
-- **Sharing:** cover art and link previews
-- **Publishing:** GitHub Actions runs unit and browser tests on every push, and publishes `main` to GitHub Pages only if they pass
-- **Clean-up:** this document is rewritten to describe the finished app
-
-- [ ] Every screen works at ten sizes, from 320 × 568 to 2560 × 1080, with no cut-off, covered or undersized buttons
-- [ ] The installed app opens and plays with no connection
-- [ ] A new version waits for the Update button, and never mixes with old files
-- [ ] The published site passes its tests before it goes live
-
-**If time runs short,** cut from phase 5 first. Keep the lessons, the rhythm trainer and the Move pack, because they are what makes Offbeat different.
+- A 10-minute loop on a phone has no clicks or dropped notes, and “Long Way Up” plays to the end
+- A 5-minute song exports on a phone and a tablet
+- Installing, the silent switch, calls and Bluetooth headphones behave on an iPhone and on Android
+- The pack opens in GarageBand and FL Studio, and the guide matches their menus
+- Someone who has never used a DAW finishes lesson 1 without help, and has a loop they like within 5 minutes
+- New or changed sounds are pleasant on headphones and on a phone speaker
 
 ## Risks and decisions
 
@@ -394,8 +367,8 @@ The biggest risk is sound quality. Code can check timing and notes, but only a p
 
 | Risk | Response |
 | --- | --- |
-| Generated sounds feel thin | Tune the phase 1 sounds by ear before building more |
-| Piano roll is awkward on a phone | Test it on a real phone in phase 1 |
+| Generated sounds feel thin | Tune them by ear, in `data/instruments.js` and `js/audio/` |
+| Piano roll is awkward on a phone | Tall rows, pinch to zoom, and only notes in the key |
 | Supersaws overload a phone | Voice cap, then Freeze |
 | Bluetooth delay makes good taps look late | Calibrate per output, and suggest wired audio or speakers |
 | Long exports run out of memory on tablets | Render stems one at a time and release each before the next |
@@ -408,4 +381,4 @@ The biggest risk is sound quality. Code can check timing and notes, but only a p
 - **Piano and guitar:** stylised, generated sounds. No samples.
 - **Licence:** MIT for everything, sample songs included.
 - **Look:** true black only. There is no light theme.
-- **Sounds:** the drum kit, synths and “Long Way Up” were approved by ear after phase 2.
+- **Sounds:** the trance kit, the first synths and “Long Way Up” were approved by ear.

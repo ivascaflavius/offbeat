@@ -10,7 +10,7 @@ export function backAction({ screen, dialog }) {
   return screen === 'home' ? 'leave' : 'go-back';
 }
 
-export function createScreens({ onBack, history = window.history, target = window, root = document }) {
+export function createScreens({ onBack, onShow = () => {}, history = window.history, target = window, root = document }) {
   let screen = 'home';
   let guarded = false;
   let removing = false;
@@ -49,6 +49,7 @@ export function createScreens({ onBack, history = window.history, target = windo
       screen = next;
       for (const el of root.querySelectorAll('.screen')) el.classList.toggle('active', el.id === next);
       refresh();
+      onShow();
     },
   };
 }

@@ -27,6 +27,9 @@ import { Pads } from './ui/pads.js';
 import { setUpIdeas } from './ui/ideas-dialog.js';
 import { setUpShare, songFromLink } from './ui/share-dialog.js';
 import { setUpSamples } from './ui/my-samples.js';
+import { keepAwake, setUpDevice } from './ui/device.js';
+import { canInstall, install, isApple, lookForUpdate, startUpdates, switchToUpdate, updateReady } from './ui/updates.js';
+import { APP_VERSION } from './version.js';
 import { SHORTCUTS, setUpKeyboard } from './ui/keyboard.js';
 import { MoveScreen } from './ui/move-screen.js';
 import { Course } from './learn/course.js';
@@ -248,6 +251,7 @@ engine.addEventListener('state', () => {
     requestAnimationFrame(frame);
   }
   if (!engine.playing) setTimeout(() => mixer.meter(), 60);
+  syncAwake();
 });
 
 // On phones, leaving the page stops the music. On a computer it keeps going in the background.
@@ -560,6 +564,7 @@ $('key-scale').addEventListener('change', setKey);
 /* ---------- songs, export and home ---------- */
 
 const screens = createScreens({
+  onShow: () => syncAwake(),
   onBack(screen) {
     if (screen === 'move') screens.show('studio');
     else if (screen === 'studio' && coach.active) coach.leave();
@@ -570,8 +575,14 @@ const screens = createScreens({
   },
 });
 
+/** The screen stays lit while music plays, and in a lesson or the rhythm trainer. */
+function syncAwake() {
+  keepAwake(engine.playing || Boolean(coach?.active) || screens.current === 'rhythm');
+}
+
 function goHome() {
   engine.stop();
+  lookForUpdate();
   pads.close();
   screens.show('home');
   $('home-text').textContent = `“${store.project.title}” is where you left it.`;
@@ -718,6 +729,21 @@ $('menu-songs').addEventListener('click', () => { $('menu').close(); songs.show(
 $('menu-save').addEventListener('click', () => {
   $('menu').close();
   songs.saveFile();
+});
+
+/* ---------- the app itself ---------- */
+
+$('about-version').textContent = APP_VERSION;
+$('home-about').addEventListener('click', () => $('about').showModal());
+$('home-install').addEventListener('click', () => (isApple() ? $('install').showModal() : install()));
+$('home-update').addEventListener('click', async () => {
+  await saver.flush();
+  if (!await switchToUpdate()) toast('Offbeat is open in another tab. Close that one first.');
+});
+setUpDevice();
+startUpdates(() => {
+  $('home-update').hidden = !updateReady();
+  $('home-install').hidden = !canInstall();
 });
 
 $('home-play').addEventListener('click', () => { play(); openStudio(); });

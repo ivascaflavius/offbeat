@@ -119,6 +119,7 @@ export class Trainer {
     });
     for (const time of plan.examples) drum(39, start + time, 0.6);
     this.#round = { kind, plan, start, taps: [], sounds };
+    this.engine.inUse = true;
     this.#idle();
     $('rhythm-result').textContent = '';
     this.#frame();
@@ -128,6 +129,7 @@ export class Trainer {
     if (!this.#round) return;
     for (const s of this.#round.sounds) { try { s.stop(); } catch { /* already over */ } }
     this.#round = null;
+    this.engine.inUse = false;
     this.#idle();
   }
 
@@ -179,6 +181,7 @@ export class Trainer {
   #finish() {
     const { kind, plan, taps } = this.#round;
     this.#round = null;
+    this.engine.inUse = false;
     if (kind === 'calibration') {
       const delay = calibrate(taps, plan.clicks.map((c) => c.time));
       if (delay === null) {

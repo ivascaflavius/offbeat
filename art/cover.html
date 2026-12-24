@@ -1,0 +1,25 @@
+<!doctype html>
+<!-- The picture for the README and link previews: art/cover.png is a 1280 x 640 photograph of this page. -->
+<html lang="en"><meta charset="utf-8"><title>Offbeat cover</title>
+<link rel="stylesheet" href="../css/tokens.css">
+<style>
+  body { margin: 0; width: 1280px; height: 640px; background: #000; color: var(--text); position: relative; overflow: hidden; }
+  canvas { position: absolute; width: 860px; height: 860px; right: -150px; top: -110px; }
+  .hole { position: absolute; width: 340px; height: 340px; right: 110px; top: 150px; display: grid; place-items: center; }
+  .hole svg { width: 210px; }
+  div.words { position: absolute; left: 84px; top: 204px; }
+  h1 { margin: 0; font-size: 116px; font-weight: 700; letter-spacing: -.04em; line-height: 1; }
+  p { margin: 24px 0 0; font-size: 34px; line-height: 1.3; color: var(--quiet); }
+</style>
+<canvas id="ring"></canvas>
+<div class="hole"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#f4f0ff"/><path d="M9.3 6.6v10.800L17.7 12z"/></svg></div>
+<div class="words"><h1>Offbeat</h1><p>Learn to make music,<br>one beat at a time</p></div>
+<script type="module">
+  import { demoProject } from '../data/demo.js';
+  import { drawRing } from '../js/editor/ring.js';
+  drawRing(document.getElementById('ring'), demoProject());
+  await document.fonts.load('700 20px Lexend');
+  await document.fonts.ready;
+  document.documentElement.dataset.ready = '';
+</script>
+</html>
