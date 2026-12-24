@@ -37,6 +37,7 @@ export class Coach {
     $('coach-show').addEventListener('click', () => this.#showMe());
     $('coach-undo').addEventListener('click', () => store.undo());
     $('coach-skip').addEventListener('click', () => this.#skip());
+    $('coach-open').addEventListener('click', () => studio.openGuide());
     $('coach-why').addEventListener('click', () => studio.explain(this.#lesson.why));
     $('coach-next').addEventListener('click', () => this.#forward());
   }
@@ -190,6 +191,7 @@ export class Coach {
     press($('coach-before'), this.#listening === 'before');
     $('coach-hint').hidden = !(this.#misses > 1 && this.#step?.hint && !this.#hinted);
     $('coach-show').hidden = !(this.#step && !passed && (this.#hinted || (this.#misses > 1 && !this.#step.hint)) && !this.#step.event);
+    $('coach-open').hidden = !this.#step?.guide;
     $('coach-undo').disabled = !this.store.canUndo;
     $('coach-why').hidden = at < last;
     $('coach-skip').hidden = at >= last;

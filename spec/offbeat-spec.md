@@ -251,7 +251,7 @@ Each guide is a checklist to follow beside the DAW, with the learner’s own BPM
 4. Rebuild Pump and the filter sweep with the DAW’s own tools.
 5. Add one thing Offbeat cannot do.
 
-The first guides cover GarageBand on Mac, GarageBand on iPhone and iPad, FL Studio, and a general one for any DAW. The iPhone and iPad guide uses stems only. Check every menu name against the current version of each DAW before publishing its guide.
+The first guides cover GarageBand on Mac, GarageBand on iPhone and iPad, FL Studio, and a general one for any DAW. All of them use stems and MIDI: GarageBand on iPhone and iPad imports multitrack MIDI as Keyboard tracks, as long as the song section is set to Automatic. Check every menu name against the current version of each DAW before publishing its guide.
 
 ## Technical design
 
@@ -358,8 +358,8 @@ Home, Learn and Rhythm screens, lesson runner, all 16 lessons, rhythm trainer, f
 
 Stems, MIDI, notes file, Move pack and the four DAW guides. Lesson 16 exports the pack and opens a guide.
 
-- [ ] Stems all start at bar 1 and have the same length
-- [ ] The MIDI file has the right tempo, names and notes
+- [x] Stems all start at bar 1 and have the same length
+- [x] The MIDI file has the right tempo, names and notes
 - [ ] The pack opens correctly in GarageBand and FL Studio
 - [ ] A learner rebuilds their track by following the guide
 

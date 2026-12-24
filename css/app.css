@@ -206,6 +206,16 @@ h2:focus { outline: none; }
 .tap.hit { animation: tap .18s; }
 @keyframes tap { from { background: var(--beat); color: #000; } }
 
+.home-more.start { justify-content: flex-start; margin-block: 14px 18px; }
+.segments.wrap { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.checklist { padding: 0; list-style: none; margin-block: 16px; }
+.checklist label { display: grid; grid-template-columns: 28px 1fr; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); cursor: pointer; }
+.checklist input { width: 24px; height: 24px; margin: 0; accent-color: var(--beat); }
+.checklist label > span { display: grid; gap: 2px; max-width: 62ch; }
+.checklist b { font-weight: 600; }
+.checklist input:checked + span { color: var(--quiet); }
+a { color: var(--text); text-underline-offset: 3px; display: inline-block; padding: 10px 0; }
+
 /* Lessons */
 .coach { grid-area: coach; display: none; padding: 4px 14px 8px; }
 #studio.lesson .coach { display: block; }

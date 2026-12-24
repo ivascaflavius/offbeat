@@ -24,6 +24,7 @@ import { setUpExporter } from './ui/exporter.js';
 import { createScreens } from './ui/screens.js';
 import { drawLearn } from './ui/learn-screen.js';
 import { Pads } from './ui/pads.js';
+import { MoveScreen } from './ui/move-screen.js';
 import { Course } from './learn/course.js';
 import { Coach } from './learn/coach.js';
 import { Trainer } from './learn/trainer.js';
@@ -512,7 +513,8 @@ $('key-scale').addEventListener('change', setKey);
 
 const screens = createScreens({
   onBack(screen) {
-    if (screen === 'studio' && coach.active) coach.leave();
+    if (screen === 'move') screens.show('studio');
+    else if (screen === 'studio' && coach.active) coach.leave();
     else if (screen === 'rhythm') {
       trainer.stop();
       openLearn();
@@ -544,7 +546,24 @@ const songs = setUpSongs({
     openStudio();
   },
 });
-setUpExporter({ store, engine, onExport: (name) => coach.event(name) });
+setUpExporter({ store, engine, onExport: (name) => coach.event(name), onGuide: openGuide });
+
+const moveScreen = new MoveScreen();
+function openGuide() {
+  engine.stop();
+  moveScreen.show(store.project);
+  screens.show('move');
+  coach.event('guide');
+}
+$('menu-move').addEventListener('click', () => {
+  $('menu').close();
+  openGuide();
+});
+$('move-back').addEventListener('click', () => screens.show('studio'));
+$('move-export').addEventListener('click', () => {
+  $('export-open').click();
+  $('export-what').querySelector('[data-value=pack]').click();
+});
 
 /* ---------- learning ---------- */
 
@@ -560,6 +579,7 @@ coach = new Coach({
     openTrack: (id, block) => openTrack(id, block),
     setTab,
     refresh: sync,
+    openGuide,
     explain: (text) => showWhy([{ text }, ...explain(store.project)]),
     enterLesson() {
       pads.close();

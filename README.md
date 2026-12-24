@@ -6,7 +6,7 @@ Make trance loops in the browser, even if you have never made music before. Offb
 
 ## What works now
 
-Phases 1 to 3 of the [build spec](spec/offbeat-spec.md):
+Phases 1 to 4 of the [build spec](spec/offbeat-spec.md):
 
 - **Learn:** sixteen short lessons that build one real trance track
 - **Rhythm trainer:** tap along and see whether you are early or late, with your device's delay taken into account
@@ -18,9 +18,10 @@ Phases 1 to 3 of the [build spec](spec/offbeat-spec.md):
 - **Mixer:** volume, pan, mute, solo and level meters
 - **Transitions:** risers, snare rolls, reverse crashes, impacts and downlifters
 - **Files:** autosave, several songs, project files, and WAV export of a loop or the whole song
+- **Move to another app:** a pack with stems, MIDI and a notes sheet, and a step-by-step guide for GarageBand, FL Studio and others
 - **Sample song:** "Long Way Up", a complete trance track to take apart
 
-It opens in a Simple view. **More** shows everything. The hand-over to a DAW comes in the next phase.
+It opens in a Simple view. **More** shows everything.
 
 ## Run it locally
 
@@ -42,7 +43,7 @@ Then open http://localhost:8000. The logic checks run with `npm test`, and the s
 | `js/editor/` | Timeline, beat grid, piano roll and curves |
 | `js/ui/` | Panels and dialogs |
 | `js/learn/` | Lessons, progress and the rhythm trainer |
-| `js/export/` | WAV files |
+| `js/export/` | WAV, MIDI, ZIP and the Move pack |
 | `tests/` | Checks that run in the browser |
 
 All sounds are generated in code. There are no samples or runtime libraries.

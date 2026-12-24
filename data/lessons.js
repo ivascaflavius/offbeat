@@ -581,21 +581,27 @@ export const LESSONS = [
     why: 'Loudness is only ever compared to something. Starting with the kick gives every other part a level to sit under.',
   },
   {
-    id: 'take-it-with-you', stage: 4, title: 'Take it with you', idea: 'Sharing your track', minutes: 3,
+    id: 'take-it-with-you', stage: 4, title: 'Take it with you', idea: 'Stems and MIDI', minutes: 5,
     tab: 'song', track: 'drums', tools: ['song-in', 'song-out'], controls: ['export'],
     setup: (p) => ({ ...p, loop: { start: 0, length: songEnd(p), on: false } }),
     hear: 'This is your track, from the first beat to the last. You made every part of it.',
     steps: [
       {
-        say: 'Tap Export, choose Whole song, and save the WAV file. You can play it anywhere, or send it to a friend.',
-        event: 'export',
+        say: 'Tap Export, choose Move pack, and save it. It holds each part as its own file, which is called a stem.',
+        event: 'pack',
         hint: 'Export is in the corner at the top right.',
-        check: () => 'The track has not been exported yet.',
+        check: () => 'The Move pack has not been exported yet.',
+        show: (p) => p,
+      },
+      {
+        say: 'Now open the guide and pick GarageBand, FL Studio or another app. It has your tempo and track names filled in.',
+        event: 'guide', guide: true,
+        check: () => 'Have a look at the guide first.',
         show: (p) => p,
       },
     ],
-    free: 'Your track is also in Songs now, ready to open in the Studio. Change whatever you like: nothing there can break this one.',
-    why: 'Finishing teaches more than starting. A small track you completed is worth more than ten loops you didn’t.',
+    free: 'Your track is now in Songs too. Tick off the guide whenever you are ready: you already know what every part does.',
+    why: 'Every music app has the same parts: a beat grid, a piano roll, a timeline and a mixer. You have used all four.',
   },
 ];
 

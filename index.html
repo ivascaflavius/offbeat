@@ -60,6 +60,17 @@
     </div>
   </main>
 
+  <main id="move" class="screen page">
+    <header class="page-top"><button id="move-back" class="icon" type="button" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><h1>Move your song</h1></header>
+    <div class="page-body">
+      <p>Export the Move pack, then follow these steps beside the other app. You rebuild a song you already know, so only the buttons are new.</p>
+      <div class="home-more start"><button id="move-export" class="solid" type="button">Export the Move pack</button></div>
+      <div class="segments wrap" id="move-apps" role="group" aria-label="Which app"></div>
+      <ol id="move-steps" class="checklist"></ol>
+      <p><a id="move-help" target="_blank" rel="noopener">The app’s own help for importing files</a></p>
+    </div>
+  </main>
+
   <main id="studio" class="screen">
     <header class="top">
       <button id="menu-open" class="title" type="button" aria-haspopup="dialog">
@@ -83,6 +94,7 @@
       <div class="coach-buttons">
         <button id="coach-hear" type="button">Hear it</button>
         <button id="coach-before" type="button">Before</button>
+        <button id="coach-open" type="button">Open the guide</button>
         <button id="coach-hint" type="button">Hint</button>
         <button id="coach-show" type="button">Show me</button>
         <button id="coach-why" type="button">Why does this work?</button>
@@ -212,6 +224,7 @@
     <div class="stack">
       <button id="menu-why" type="button">Why does this work?</button>
       <button id="menu-songs" type="button">All songs</button>
+      <button id="menu-move" type="button">Move to another music app</button>
       <button id="menu-save" type="button">Save a project file</button>
       <button id="menu-home" type="button">Home</button>
       <button class="solid" type="button" data-close>Done</button>
@@ -269,9 +282,10 @@
   </dialog>
 
   <dialog id="exporter" aria-labelledby="exporter-title">
-    <h2 id="exporter-title" tabindex="-1" autofocus>Export a WAV file</h2>
+    <h2 id="exporter-title" tabindex="-1" autofocus>Export</h2>
     <div class="field"><span>What to export</span><div class="segments" id="export-what"></div></div>
     <div class="field" id="repeats-field"><span>Times the loop plays</span><div class="segments" id="repeats"></div></div>
+    <div class="field" id="stems-field"><span>Reverb, echo and pump in the tracks</span><div class="segments" id="stem-effects"></div></div>
     <p class="note" id="export-note"></p>
     <progress id="export-progress" max="1" value="0" hidden></progress>
     <div class="stack">
