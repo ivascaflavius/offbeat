@@ -332,7 +332,7 @@ Audio engine, trance kit, offbeat bass, supersaw, pluck, pad, beat grid, piano r
 - [x] Rendered note starts are within 1 ms of their calculated time
 - [ ] The exported loop sounds the same as playback
 - [ ] A beat and bassline can be made on a phone without zooming the page
-- [ ] **Listening check:** the kick, bass and supersaw sound good on headphones
+- [x] **Listening check:** the kick, bass and supersaw sound good on headphones
 
 ### Phase 2: A full track
 
@@ -342,33 +342,51 @@ Timeline, patterns, sections, mixer, effects, Pump, automation, transition sound
 - [ ] A 5-minute song exports on phone, tablet and laptop
 - [x] Undo and redo return exactly the same project data
 - [x] A saved project file reopens unchanged in another browser
-- [ ] **Listening check:** the drop feels bigger than the breakdown
+- [x] **Listening check:** the drop feels bigger than the breakdown
 
 ### Phase 3: Learn
 
-Home loop, lesson runner, all 16 lessons, rhythm trainer, fading help and the “Why does this work?” explanations.
+Home, Learn and Rhythm screens, lesson runner, all 16 lessons, rhythm trainer, fading help and the “Why does this work?” explanations. Also the Studio tools the lessons rely on: chord stamps, arpeggios, a metronome, and live recording from on-screen pads with a snap strength slider.
 
+- [ ] Every lesson can be completed, skipped, repeated and resumed
+- [ ] Every lesson's finished layer passes that lesson's own checks
+- [ ] Even taps score as steady after calibration, whatever the delay
 - [ ] Someone who has never used a DAW finishes lesson 1 without help
 - [ ] That person has a loop they like within 5 minutes
-- [ ] Every lesson can be completed, skipped, repeated and resumed
-- [ ] Steady taps score as steady on both speakers and Bluetooth after calibration
 
 ### Phase 4: Move
 
-Stems, MIDI, notes file, Move pack and the four DAW guides.
+Stems, MIDI, notes file, Move pack and the four DAW guides. Lesson 16 exports the pack and opens a guide.
 
-- [ ] Stems line up at bar 1 in GarageBand and FL Studio
-- [ ] MIDI opens with the right tempo, names and notes in both
+- [ ] Stems all start at bar 1 and have the same length
+- [ ] The MIDI file has the right tempo, names and notes
+- [ ] The pack opens correctly in GarageBand and FL Studio
 - [ ] A learner rebuilds their track by following the guide
 
 ### Phase 5: More to play with
 
-The other four sample songs, remaining instruments and kits, own samples, share links, idea generator, offline install, MIDI keyboards and optional desktop shortcuts.
+The other four sample songs, remaining instruments and kits, presets, own samples, share links, idea generator, swing, drum rolls, MIDI keyboards and optional desktop shortcuts.
 
-- [ ] The installed app opens and plays with no connection
 - [ ] A share link reopens the same song on another device
+- [ ] An imported sample survives closing the browser and moving in a project file
 
-**If time runs short,** cut from phase 5 first, then Freeze and extra automation targets. Keep the lessons, the rhythm trainer and the Move pack, because they are what makes Offbeat different.
+### Phase 6: Release
+
+What a published app needs, following the responsive web app guide.
+
+- **Install and offline:** a manifest, PNG icons, a service worker that saves one whole build at a time, and an Update button that appears on Home only, never in the middle of a song
+- **On a phone:** Back closes a dialog or returns to the screen before instead of leaving; the screen stays lit while music plays or a lesson is open; audio sleeps when idle
+- **About screen:** how it was made, source code, privacy, credits, licence and version
+- **Sharing:** cover art and link previews
+- **Publishing:** GitHub Actions runs unit and browser tests on every push, and publishes `main` to GitHub Pages only if they pass
+- **Clean-up:** this document is rewritten to describe the finished app
+
+- [ ] Every screen works at ten sizes, from 320 × 568 to 2560 × 1080, with no cut-off, covered or undersized buttons
+- [ ] The installed app opens and plays with no connection
+- [ ] A new version waits for the Update button, and never mixes with old files
+- [ ] The published site passes its tests before it goes live
+
+**If time runs short,** cut from phase 5 first. Keep the lessons, the rhythm trainer and the Move pack, because they are what makes Offbeat different.
 
 ## Risks and decisions
 
@@ -385,7 +403,9 @@ The biggest risk is sound quality. Code can check timing and notes, but only a p
 
 ### Decisions
 
-- **Name:** Offbeat, for now. Some games and sites use the word, but no DAW was found using it.
+- **Name:** Offbeat. Some games and sites use the word, but no DAW was found using it.
 - **Language:** English only. Romanian may come later.
 - **Piano and guitar:** stylised, generated sounds. No samples.
-- **Licence:** MIT for now, to be confirmed before publishing. It also covers the sample songs unless they get their own licence.
+- **Licence:** MIT for everything, sample songs included.
+- **Look:** true black only. There is no light theme.
+- **Sounds:** the drum kit, synths and “Long Way Up” were approved by ear after phase 2.
