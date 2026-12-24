@@ -16,7 +16,7 @@ const idOf = (notes) => {
 
 /** Two passes with the same key sound exactly the same. */
 function clipKey(project, track, pass) {
-  const { filter, resonance, attack, release, detune } = track.params;
+  const { filter, resonance, attack, release, detune, saws, width } = track.params;
   const curve = getCurve(project, track.id, 'filter');
   let sweep = filter;
   if (curve) {
@@ -27,7 +27,7 @@ function clipKey(project, track, pass) {
     sweep = flat ? from : `${from}>${inside.map((p) => `${p.tick - pass.start}:${p.value}`)}>${to}`;
   }
   return [track.instrument, project.bpm, idOf(pass.notes), pass.from, pass.length,
-    sweep, resonance, attack, release, detune].join('|');
+    sweep, resonance, attack, release, detune, saws, width].join('|');
 }
 
 async function renderPass(project, track, pass, sampleRate) {

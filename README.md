@@ -6,8 +6,11 @@ Make trance loops in the browser, even if you have never made music before. Offb
 
 ## What works now
 
-Phases 1 and 2 of the [build spec](spec/offbeat-spec.md):
+Phases 1 to 3 of the [build spec](spec/offbeat-spec.md):
 
+- **Learn:** sixteen short lessons that build one real trance track
+- **Rhythm trainer:** tap along and see whether you are early or late, with your device's delay taken into account
+- **Play live:** record from on-screen pads, with as much timing help as you want
 - **Notes:** beat grid and piano roll for touch and mouse, with scale lock
 - **Song:** a timeline of blocks that share patterns, named sections, a loop region, up to 16 tracks and 256 bars
 - **Sound:** eight plainly explained controls for each synth, and Freeze for slower devices
@@ -17,7 +20,7 @@ Phases 1 and 2 of the [build spec](spec/offbeat-spec.md):
 - **Files:** autosave, several songs, project files, and WAV export of a loop or the whole song
 - **Sample song:** "Long Way Up", a complete trance track to take apart
 
-It opens in a Simple view. **More** shows everything. The lessons, the rhythm trainer and the hand-over to a DAW come in later phases.
+It opens in a Simple view. **More** shows everything. The hand-over to a DAW comes in the next phase.
 
 ## Run it locally
 
@@ -27,17 +30,18 @@ There is nothing to install or build. The page uses JavaScript modules, so it ne
 python3 -m http.server 8000
 ```
 
-Then open http://localhost:8000. The automatic checks are at http://localhost:8000/tests/.
+Then open http://localhost:8000. The logic checks run with `npm test`, and the sound checks at http://localhost:8000/tests/.
 
 ## How it is organised
 
 | Folder | Contents |
 | --- | --- |
-| `data/` | Instrument settings, the starter loop and the sample song. Change the sounds here. |
+| `data/` | Instrument settings, the starter loop, the sample song and the lessons. Change the sounds here. |
 | `js/state/` | Project format, arranging, undo, autosave |
 | `js/audio/` | Synth, drums, transitions, mixer, playback, rendering and Freeze |
 | `js/editor/` | Timeline, beat grid, piano roll and curves |
 | `js/ui/` | Panels and dialogs |
+| `js/learn/` | Lessons, progress and the rhythm trainer |
 | `js/export/` | WAV files |
 | `tests/` | Checks that run in the browser |
 

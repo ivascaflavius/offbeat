@@ -62,6 +62,7 @@ export class GridView {
       this.stepWidth = this.firstStepWidth;
       this.home?.();
     }
+    this.resized?.();
     this.limit();
     this.draw();
   }

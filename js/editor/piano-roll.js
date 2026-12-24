@@ -2,6 +2,7 @@
 import { BAR, BEAT, STEP, clamp } from '../state/project.js';
 import { INSTRUMENTS, TRANSITIONS } from '../../data/instruments.js';
 import { isInKey, isRoot, noteName } from '../music/scales.js';
+import { triadOn } from '../music/chords.js';
 import { PatternView } from './pattern-view.js';
 
 const EDGE = 12;
@@ -12,9 +13,19 @@ export class PianoRoll extends PatternView {
   selected = new Set();
   selecting = false;
   inKey = true;
+  chords = false; // one tap adds a whole chord
+  lit = null; // per bar, the pitch classes a lesson lights up
+  kicks = []; // ticks of kicks to mark, while a lesson is about playing around them
   clipboard = null;
   #length = STEP * 2; // new notes copy the length last used
   #gesture = null;
+
+  /** Bring some pitches into view. */
+  showPitches(pitches) {
+    if (!this.w || this.isFx || !pitches.length) return;
+    this.#center((Math.min(...pitches) + Math.max(...pitches)) / 2);
+    this.draw();
+  }
 
   layout() { this.rowHeight = this.coarse ? 36 : 26; }
   home() { this.#showNotes(); }
@@ -129,12 +140,27 @@ export class PianoRoll extends PatternView {
       const pitch = this.rows[this.rowAt(p.y)];
       const start = Math.floor(this.tickAt(p.x) / this.snap) * this.snap;
       if (start < 0 || start >= this.length) return;
-      const note = { pitch, start, length: Math.min(this.#length, this.length - start), velocity: 0.85 };
-      this.#gesture = { type: 'add', before, note };
-      this.draft = [...before, note];
-      this.#sound(pitch, note.velocity);
+      const added = this.#newNotes(pitch, start);
+      this.#gesture = { type: 'add', before, added };
+      this.draft = [...before, ...added];
+      for (const n of added) this.#sound(n.pitch, n.velocity / Math.sqrt(added.length));
     }
     this.draw();
+  }
+
+  /** What one tap adds: a note, a chord that fits the key, or a transition of a useful length. */
+  #newNotes(pitch, start) {
+    const make = (p, length) => ({ pitch: p, start, length: Math.min(length, this.length - start), velocity: 0.85 });
+    if (this.isFx) {
+      const { id } = TRANSITIONS.find((t) => t.pitch === pitch);
+      // Sounds that build up are most useful when they last until the end of the pattern.
+      return [make(pitch, ['riser', 'roll', 'reverse'].includes(id) ? this.length : BAR)];
+    }
+    if (!this.chords) return [make(pitch, this.#length)];
+    const bar = Math.floor(start / BAR) * BAR;
+    const [, high] = INSTRUMENTS[this.track.instrument].range;
+    return triadOn(pitch, this.store.project.key).filter((p) => p <= high + 12)
+      .map((p) => ({ ...make(p, BAR), start: bar, length: Math.min(BAR, this.length - bar) }));
   }
 
   drag(p) {
@@ -145,9 +171,9 @@ export class PianoRoll extends PatternView {
 
     if (g.type === 'add') {
       const end = Math.ceil(this.tickAt(p.x) / snap) * snap;
-      const note = { ...g.note, length: clamp(end - g.note.start, snap, this.length - g.note.start) };
-      this.draft = [...g.before, note];
-      g.added = note;
+      const [{ start }] = g.added;
+      g.added = g.added.map((n) => ({ ...n, length: clamp(end - start, snap, this.length - start) }));
+      this.draft = [...g.before, ...g.added];
     } else if (g.type === 'resize') {
       this.#replace(g, (n) => ({ ...n, length: clamp(n.length + dx, Math.min(snap, n.length), this.length - n.start) }));
       g.resized = true;
@@ -199,7 +225,7 @@ export class PianoRoll extends PatternView {
     }
     if (g.type === 'add') {
       this.select([]);
-      this.#length = (g.added ?? g.note).length;
+      if (!this.isFx && !this.chords) this.#length = g.added[0].length;
       this.commit(this.draft);
     } else if (this.draft && this.draft.some((n, i) => n !== g.before[i])) {
       if (g.resized) this.#length = [...this.selected][0].length;
@@ -272,6 +298,24 @@ export class PianoRoll extends PatternView {
     return true;
   }
 
+  /** Turn held chords into a run of sixteenths, up and down through their notes. */
+  arpeggiate() {
+    const groups = new Map();
+    for (const n of this.selected) groups.set(n.start, [...(groups.get(n.start) ?? []), n]);
+    const fresh = [...groups.values()].flatMap((group) => {
+      const pitches = [...new Set(group.map((n) => n.pitch))].sort((a, b) => a - b);
+      const order = [...pitches, ...pitches.slice(1, -1).reverse()];
+      const { start } = group[0];
+      const length = Math.max(...group.map((n) => n.length));
+      return Array.from({ length: Math.max(1, Math.floor(length / STEP)) }, (_, i) => ({
+        pitch: order[i % order.length], start: start + i * STEP, length: Math.round(STEP * 0.9), velocity: i % 4 ? 0.65 : 0.9,
+      }));
+    });
+    const old = this.notes.filter((n) => !this.selected.has(n));
+    this.selected = new Set(fresh);
+    this.#commitSelected([...old, ...fresh]);
+  }
+
   remove() {
     const gone = this.selected;
     this.select([]);
@@ -286,6 +330,28 @@ export class PianoRoll extends PatternView {
   }
 
   /* ---------- drawing ---------- */
+
+  /** Lit rows and kick marks, for lessons. */
+  #drawGuides(g) {
+    if (this.lit) {
+      g.fillStyle = this.color;
+      g.globalAlpha = 0.2;
+      this.lit.forEach((classes, bar) => {
+        const x = Math.max(this.gutter, this.x(bar * BAR));
+        const w = Math.min(this.w, this.x((bar + 1) * BAR)) - x;
+        if (w <= 0) return;
+        this.rows.forEach((pitch, row) => {
+          if (classes.has(pitch % 12)) g.fillRect(x, this.y(row), w - 1, this.rowHeight - 1);
+        });
+      });
+    }
+    g.fillStyle = '#ffb454';
+    g.globalAlpha = 0.28;
+    for (const t of this.kicks) {
+      for (let at = t; at < this.length; at += BAR) g.fillRect(this.x(at), this.ruler, this.stepWidth, this.h);
+    }
+    g.globalAlpha = 1;
+  }
 
   drawCells(g, c) {
     const { key } = this.store.project;
@@ -303,6 +369,7 @@ export class PianoRoll extends PatternView {
       g.fillStyle = c.black;
       g.fillRect(this.gutter, y + this.rowHeight - 1, this.w, 1);
     });
+    this.#drawGuides(g);
     this.drawLines(g, c, this.stepWidth >= 9 ? STEP : BEAT);
 
     for (const n of this.notes) {
@@ -321,6 +388,12 @@ export class PianoRoll extends PatternView {
         g.fillRect(b.x + width - 5, b.y + 8, 2, b.h - 17);
       }
     }
+    for (const n of this.targets) {
+      if (this.notes.some((m) => m.pitch === n.pitch && m.start === n.start)) continue;
+      const b = this.#box(n);
+      this.outline(g, b.x, b.y, b.w, b.h);
+    }
+
     const box = this.#gesture?.box;
     if (box) {
       g.strokeStyle = c.text;

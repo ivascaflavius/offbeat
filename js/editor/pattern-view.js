@@ -6,6 +6,42 @@ import { GridView } from './grid-view.js';
 export class PatternView extends GridView {
   draft = null; // notes shown while a gesture is in progress
 
+  // Guidance for lessons: notes to outline, in the pattern's own time.
+  targets = [];
+  #fit = null;
+
+  /** Zoom so that this many bars fill the view, starting at a bar. Works before the canvas has a size. */
+  fitBars(bars, bar = 0) {
+    this.#fit = { bars, bar };
+    if (this.w) this.resized();
+  }
+
+  resized() {
+    if (!this.#fit) return;
+    const { bars, bar } = this.#fit;
+    this.stepWidth = this.viewWidth / (bars * 16);
+    this.scrollX = bar * 384;
+    this.limit();
+    this.draw();
+  }
+
+  zoom(factor, atX) {
+    this.#fit = null;
+    super.zoom(factor, atX);
+  }
+
+  freeView() { this.#fit = null; }
+
+  outline(g, x, y, w, h) {
+    g.strokeStyle = '#fff';
+    g.lineWidth = 2;
+    g.setLineDash([4, 3]);
+    g.beginPath();
+    g.roundRect(x + 1.5, y + 1.5, Math.max(4, w - 3), h - 3, 5);
+    g.stroke();
+    g.setLineDash([]);
+  }
+
   /** blockId is the place in the song this pattern was opened from, or null. */
   show(trackId, patternId, blockId) {
     const same = this.patternId === patternId;

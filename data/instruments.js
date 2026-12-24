@@ -59,7 +59,7 @@ export const INSTRUMENTS = {
     saws: 7, detune: 25, width: 1, sub: 0.35, subOctave: -1,
     cutoff: 5200, sweep: 3800, sweepTime: 0.18, resonance: 0.4,
     attack: 0.005, decay: 0.4, sustain: 0.8, release: 0.13, gain: 0.5,
-    params: { ...shape, pump: 0.6, reverb: 0.36, echo: 0.24 },
+    params: { ...shape, saws: 1, width: 1, pump: 0.6, reverb: 0.36, echo: 0.24 },
   },
   transitions: {
     kind: 'fx', name: 'Transitions', about: 'Risers, rolls and impacts between sections', color: '#9fe07a',
@@ -73,7 +73,9 @@ export const CONTROLS = [
   { param: 'resonance', name: 'Resonance', about: 'Makes the filter whistle' },
   { param: 'attack', name: 'Attack', about: 'How gently a note starts' },
   { param: 'release', name: 'Release', about: 'How long a note rings on' },
+  { param: 'saws', name: 'Saws', about: 'From one wave to seven' },
   { param: 'detune', name: 'Detune', about: 'From thin to thick' },
+  { param: 'width', name: 'Width', about: 'From the middle to both sides' },
   { param: 'reverb', name: 'Reverb', about: 'How big the room sounds' },
   { param: 'echo', name: 'Echo', about: 'Repeats that fade away' },
   { param: 'pump', name: 'Pump', about: 'Ducks under every kick' },

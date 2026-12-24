@@ -4,6 +4,7 @@ import { clamp } from '../state/project.js';
 
 // Uneven spacing keeps seven saws from beating in an obvious pattern.
 const SPREAD = {
+  1: [0],
   2: [-1, 1],
   3: [-1, 0, 0.93],
   5: [-1, -0.46, 0, 0.51, 0.95],
@@ -33,6 +34,8 @@ function shaped(preset, params) {
     resonance: res > 0 ? preset.resonance + res * 26 : preset.resonance * (1 + res * 2),
     attack: preset.attack * 2 ** (at('attack') * (at('attack') > 0 ? 14 : 4)),
     release: preset.release * 2 ** (at('release') * 6),
+    saws: params.saws === undefined ? preset.saws : 1 + 2 * Math.round(params.saws * ((preset.saws - 1) / 2)),
+    width: preset.width * (params.width ?? 1),
     detune: preset.detune * (at('detune') > 0 ? 1 + at('detune') * 3 : 1 + at('detune') * 2),
   };
 }
@@ -62,7 +65,7 @@ export function playSynth(ctx, waves, instrument, params, bend, output, { pitch,
   if (open !== rest) filter.frequency.setTargetAtTime(rest, time, preset.sweepTime);
 
   // Saws alternate left and right for width. Narrow sounds share one channel.
-  const wide = preset.width > 0;
+  const wide = instrument.width > 0;
   const merger = wide ? ctx.createChannelMerger(2) : null;
   const sides = wide ? [ctx.createGain(), ctx.createGain()] : [filter];
   if (wide) {

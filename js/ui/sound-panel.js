@@ -5,6 +5,7 @@ import { make, press } from './dom.js';
 
 export class SoundPanel {
   #built = null;
+  #only = null;
 
   constructor(root, { store, engine, onTrackMenu }) {
     Object.assign(this, { root, store, engine, onTrackMenu });
@@ -55,6 +56,12 @@ export class SoundPanel {
     this.freeze.title = 'A frozen track is lighter to play. It sounds the same and can still be edited.';
   }
 
+  /** Lessons show only some of the controls. */
+  limit(params) {
+    this.#only = params;
+    this.sync();
+  }
+
   show(trackId) {
     this.trackId = trackId;
     this.sync();
@@ -69,6 +76,7 @@ export class SoundPanel {
     this.#syncFreeze();
     for (const c of this.controls) {
       const curved = Boolean(getCurve(this.store.project, track.id, c.param));
+      c.row.hidden = Boolean(this.#only) && !this.#only.includes(c.param);
       c.input.disabled = curved;
       c.about.textContent = curved ? 'Follows its curve' : c.text;
       c.value.textContent = curved ? '' : percent(track.params[c.param]);

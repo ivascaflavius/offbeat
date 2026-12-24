@@ -8,7 +8,7 @@ import { $, segments, toast } from './dom.js';
 const RATE = 44100;
 const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, '0')}`;
 
-export function setUpExporter({ store, engine }) {
+export function setUpExporter({ store, engine, onExport }) {
   let what = 'song';
   let repeats = 4;
   const markWhat = segments($('export-what'), [['song', 'Whole song'], ['loop', 'Loop']], (v) => { what = v; describe(); });
@@ -52,6 +52,7 @@ export function setUpExporter({ store, engine }) {
       download(encodeWav(audio, RATE, what === 'song' ? 1 : repeats), fileName(project.title, 'wav'));
       $('exporter').close();
       toast('WAV exported.');
+      onExport('export');
     } catch {
       toast('The export did not finish. Close other tabs and try again.');
     } finally {

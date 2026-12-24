@@ -1,5 +1,6 @@
 // Live playback. A worker wakes the scheduler, which queues notes slightly ahead on the audio clock.
-import { BAR, secondsPerTick, songEnd } from '../state/project.js';
+import { BAR, BEAT, secondsPerTick, songEnd } from '../state/project.js';
+import { playClick } from './click.js';
 import { FreezeCache } from './freeze.js';
 import { Performer } from './performer.js';
 
@@ -21,6 +22,7 @@ export class Engine extends EventTarget {
   #endsAt = Infinity;
   #health = null;
   playing = false;
+  metronome = false;
   startTick = 0;
   volume = 0.5; // master volume, 0 to 1; not part of the project and never exported
 
@@ -60,6 +62,30 @@ export class Engine extends EventTarget {
 
   /** Call from a click so later sounds are allowed, on iPhones in particular. */
   unlock() { this.#open().catch(() => {}); }
+
+  /** For the rhythm trainer: the context, where to send sound, and the drum samples. */
+  async audio() {
+    await this.#open();
+    return { ctx: this.#ctx, output: this.#performer.mixer.listening, drums: this.#performer.drums };
+  }
+
+  /** The audio time a person was hearing at a moment of the page's clock, such as event.timeStamp. */
+  heardTime(at) {
+    const ctx = this.#ctx;
+    const stamp = ctx.getOutputTimestamp?.();
+    if (stamp?.contextTime > 0 && Math.abs(ctx.currentTime - stamp.contextTime) < 1) {
+      return stamp.contextTime + (at - stamp.performanceTime) / 1000;
+    }
+    return ctx.currentTime - (ctx.outputLatency || ctx.baseLatency || 0) + (at - performance.now()) / 1000;
+  }
+
+  /** The song tick a person was hearing at that moment. `delay` is their own, from calibration. */
+  heardTick(at, delay = 0) { return this.#tickAt(this.heardTime(at) - delay); }
+
+  #tickAt(time) {
+    const a = this.#anchors.findLast((x) => x.time <= time) ?? this.#anchors[0];
+    return a.tick + Math.max(0, time - a.time) / secondsPerTick(a.bpm);
+  }
 
   /** Play a version of the project that may not be committed yet, such as a slider being moved. */
   hear(project) {
@@ -162,6 +188,11 @@ export class Engine extends EventTarget {
       const to = Math.min(limit.tick, Math.ceil(a.tick + (now + LOOKAHEAD - a.time) / secondsPerTick(a.bpm)));
       if (to <= this.#frontier) return;
       this.#performer.schedule(project, this.#frontier, to, this.#timeAt, { limit: limit.jumps ? limit.tick : Infinity });
+      if (this.metronome) {
+        for (let t = Math.ceil(this.#frontier / BEAT) * BEAT; t < to; t += BEAT) {
+          playClick(this.#ctx, this.#performer.mixer.listening, this.#timeAt(t), t % BAR === 0);
+        }
+      }
       this.#frontier = to;
       if (limit.jumps && to === limit.tick) {
         const time = this.#timeAt(to);
@@ -186,8 +217,7 @@ export class Engine extends EventTarget {
   get position() {
     if (!this.playing) return this.startTick;
     const heard = this.#ctx.currentTime - (this.#ctx.outputLatency || this.#ctx.baseLatency || 0);
-    const a = this.#anchors.findLast((x) => x.time <= heard) ?? this.#anchors[0];
-    return a.tick + Math.max(0, heard - a.time) / secondsPerTick(a.bpm);
+    return this.#tickAt(heard);
   }
 
   seek(tick) {

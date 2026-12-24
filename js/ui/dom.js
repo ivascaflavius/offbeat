@@ -30,7 +30,9 @@ export function toast(message, action) {
 /** A row of choices. values: [[value, label], ...]. Returns a function that marks one. */
 export function segments(root, values, onPick) {
   for (const [value, label] of values) {
-    root.append(make('button', { textContent: label, onclick: () => onPick(value) }));
+    const button = make('button', { textContent: label, onclick: () => onPick(value) });
+    button.dataset.value = value;
+    root.append(button);
   }
   return (current) => [...root.children].forEach((b, i) => press(b, values[i][0] === current));
 }

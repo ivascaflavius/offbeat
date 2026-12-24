@@ -21,6 +21,13 @@ import { SoundPanel } from './ui/sound-panel.js';
 import { MixerPanel } from './ui/mixer-panel.js';
 import { firstSong, setUpSongs } from './ui/songs.js';
 import { setUpExporter } from './ui/exporter.js';
+import { createScreens } from './ui/screens.js';
+import { drawLearn } from './ui/learn-screen.js';
+import { Pads } from './ui/pads.js';
+import { Course } from './learn/course.js';
+import { Coach } from './learn/coach.js';
+import { Trainer } from './learn/trainer.js';
+import { explain } from './music/explain.js';
 
 const remember = (key, value) => { try { localStorage.setItem(key, value); } catch { /* storage is off */ } };
 const recall = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
@@ -40,6 +47,8 @@ const curve = new CurveEditor($('curve'), { store, engine, timeline, playhead: $
 const sound = new SoundPanel($('sound'), { store, engine, onTrackMenu: openTrackMenu });
 const mixer = new MixerPanel($('mixer'), { store, engine });
 let editor = grid;
+const pads = new Pads({ store, engine, editorOf: () => editor });
+let coach = null;
 let tab = 'notes';
 
 /* ---------- what is open ---------- */
@@ -67,7 +76,7 @@ function openTrack(trackId, blockId, tick) {
   $('roll').hidden = isDrums;
   $('tool-soft').hidden = !isDrums;
   $('tool-select').hidden = isDrums;
-  $('tool-key').hidden = preset.kind !== 'synth';
+  $('tool-key').hidden = $('tool-chord').hidden = preset.kind !== 'synth';
   $('panel').style.setProperty('--color', preset.color);
   editor.show(track.id, patternId, current.blockId);
   if (before !== patternId) editor.scrollX = from;
@@ -124,6 +133,7 @@ curve.onPick = () => syncTools();
 
 // Editing a shared pattern changes every copy. Say so once, with a way out.
 grid.onEdit = roll.onEdit = () => {
+  if (coach?.active) return;
   const { patternId, blockId } = current;
   const uses = store.project.blocks.filter((b) => b.pattern === patternId).length;
   if (uses < 2 || warned.has(patternId)) return;
@@ -156,6 +166,8 @@ function syncTools() {
   if (roll.selected.size) $('velocity').value = [...roll.selected][0].velocity;
   press($('tool-select'), roll.selecting);
   press($('tool-key'), roll.inKey);
+  press($('tool-chord'), roll.chords);
+  press($('tool-pads'), pads.open);
   press($('tool-soft'), grid.soft);
   $('tool-repeat').disabled = pattern.length <= BAR;
   $('pattern-bars').value = pattern.length / BAR;
@@ -192,6 +204,7 @@ function sync() {
   editor.limit();
   editor.changed();
   if (tab === 'curves') curve.draw();
+  pads.sync();
   sound.sync();
   mixer.sync();
   syncTools();
@@ -419,6 +432,16 @@ $('tool-key').addEventListener('click', () => {
   syncTools();
   toast(roll.inKey ? 'Showing notes that fit the key.' : 'Showing every note.');
 });
+$('tool-chord').addEventListener('click', () => {
+  roll.chords = !roll.chords;
+  syncTools();
+  if (roll.chords) toast('One tap adds a chord that fits the key, for a whole bar.');
+});
+$('tool-pads').addEventListener('click', () => {
+  pads.toggle();
+  syncTools();
+  if (pads.open) toast('Press play, then tap the pads. What you play is written into the pattern.');
+});
 $('tool-repeat').addEventListener('click', () => {
   const bar = editor.currentBar;
   roll.select([]);
@@ -435,6 +458,7 @@ $('pattern-bars').addEventListener('change', () => {
 $('sel-copy').addEventListener('click', () => { roll.copy(); syncTools(); toast('Copied. Go to a bar, then paste.'); });
 $('sel-paste').addEventListener('click', () => { if (!roll.paste()) toast('Those notes do not fit here.'); });
 $('sel-duplicate').addEventListener('click', () => { if (!roll.duplicate()) toast('There is no room after these notes.'); });
+$('sel-arp').addEventListener('click', () => roll.arpeggiate());
 $('sel-delete').addEventListener('click', () => roll.remove());
 $('sel-done').addEventListener('click', () => {
   roll.selecting = false;
@@ -486,9 +510,26 @@ $('key-scale').addEventListener('change', setKey);
 
 /* ---------- songs, export and home ---------- */
 
+const screens = createScreens({
+  onBack(screen) {
+    if (screen === 'studio' && coach.active) coach.leave();
+    else if (screen === 'rhythm') {
+      trainer.stop();
+      openLearn();
+    } else goHome();
+  },
+});
+
+function goHome() {
+  engine.stop();
+  pads.close();
+  screens.show('home');
+  $('home-text').textContent = `“${store.project.title}” is where you left it.`;
+  drawRing($('ring'), store.project);
+}
+
 function openStudio() {
-  $('home').classList.remove('active');
-  $('studio').classList.add('active');
+  screens.show('studio');
   const { tracks, blocks } = store.project;
   const isSong = blocks.length > tracks.length * 1.5;
   openTrack(tracks[0].id, undefined, 0);
@@ -503,7 +544,80 @@ const songs = setUpSongs({
     openStudio();
   },
 });
-setUpExporter({ store, engine });
+setUpExporter({ store, engine, onExport: (name) => coach.event(name) });
+
+/* ---------- learning ---------- */
+
+const trainer = new Trainer({ engine });
+const course = new Course();
+await course.load();
+coach = new Coach({
+  store, saver, course,
+  studio: {
+    engine, grid, roll, curve, sound,
+    get editor() { return editor; },
+    trackOf: (id) => getTrack(store.project, id),
+    openTrack: (id, block) => openTrack(id, block),
+    setTab,
+    refresh: sync,
+    explain: (text) => showWhy([{ text }, ...explain(store.project)]),
+    enterLesson() {
+      pads.close();
+      $('studio').classList.add('lesson');
+      $('studio').classList.remove('simple');
+      screens.show('studio');
+      timeline.reset();
+    },
+    leaveLesson() {
+      $('studio').classList.remove('lesson');
+      $('studio').classList.toggle('simple', document.body.dataset.view === 'simple');
+    },
+  },
+  onLeave() {
+    current.trackId = null; // the song from before is open again
+    openLearn();
+  },
+});
+
+function openLearn() {
+  screens.show('learn');
+  drawLearn(course, (index) => {
+    engine.unlock();
+    coach.open(index).catch(() => toast('That lesson did not open. Reload the page and try again.'));
+  });
+}
+$('home-learn').addEventListener('click', openLearn);
+$('learn-back').addEventListener('click', goHome);
+$('learn-rhythm').addEventListener('click', () => {
+  screens.show('rhythm');
+  trainer.show();
+});
+$('rhythm-back').addEventListener('click', () => {
+  trainer.stop();
+  openLearn();
+});
+$('learn-open').addEventListener('click', async () => {
+  await saver.open(course.project);
+  await saver.save();
+  openStudio();
+  toast('This is a copy, so change anything. The lessons keep their own.');
+});
+
+function showWhy(points) {
+  $('why-text').replaceChildren(...points.map(({ about, text }) => (about
+    ? make('p', {}, make('b', { textContent: about }), text) : make('p', { textContent: text }))));
+  $('why').showModal();
+}
+$('menu-why').addEventListener('click', () => {
+  $('menu').close();
+  const { loop } = store.project;
+  const points = loop.on ? explain(store.project, loop.start, loop.start + loop.length) : explain(store.project);
+  showWhy(points.length ? points : [{ text: 'There is nothing to explain yet. Add a few drum hits first.' }]);
+});
+$('menu-home').addEventListener('click', () => {
+  $('menu').close();
+  goHome();
+});
 $('menu-songs').addEventListener('click', () => { $('menu').close(); songs.show(); });
 $('menu-save').addEventListener('click', () => songs.saveFile());
 

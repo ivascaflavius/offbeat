@@ -7,21 +7,28 @@ const LOUD = 1;
 const SOFT = 0.5;
 
 export class BeatGrid extends PatternView {
-  rows = KIT;
+  rows = KIT; // a lesson may show only some of them
   gutter = 78;
   soft = false;
 
   layout() {
-    this.rowHeight = clamp(this.viewHeight / KIT.length, 40, 72);
+    this.rowHeight = clamp(this.viewHeight / this.rows.length, 40, 72);
   }
 
-  press(row) { this.engine.preview(this.track, KIT[row].pitch, { velocity: 1 }); }
+  showRows(pitches) {
+    this.rows = pitches ? KIT.filter((d) => pitches.includes(d.pitch)) : KIT;
+    if (!this.w) return;
+    this.layout();
+    this.limit();
+  }
+
+  press(row) { this.engine.preview(this.track, this.rows[row].pitch, { velocity: 1 }); }
 
   #step(x) { return clamp(Math.floor(this.tickAt(x) / STEP), 0, this.length / STEP - 1) * STEP; }
 
   begin(p) {
     const row = this.rowAt(p.y);
-    const { pitch } = KIT[row];
+    const { pitch } = this.rows[row];
     const start = this.#step(p.x);
     const velocity = this.soft ? SOFT : LOUD;
     const same = this.notes.find((n) => n.pitch === pitch && n.start === start);
@@ -54,7 +61,7 @@ export class BeatGrid extends PatternView {
     const hits = new Map(this.notes.map((n) => [`${n.pitch}:${n.start}`, n.velocity]));
     const first = Math.floor(this.scrollX / STEP) * STEP;
     const gap = this.stepWidth > 14 ? 2 : 1;
-    KIT.forEach((drum, row) => {
+    this.rows.forEach((drum, row) => {
       const y = this.y(row);
       if (y > this.h || y + this.rowHeight < this.ruler) return;
       for (let t = first; t < this.length; t += STEP) {
@@ -73,12 +80,16 @@ export class BeatGrid extends PatternView {
       }
       g.globalAlpha = 1;
     });
+    for (const n of this.targets) {
+      const row = this.rows.findIndex((d) => d.pitch === n.pitch);
+      if (row >= 0 && !hits.has(`${n.pitch}:${n.start}`)) this.outline(g, this.x(n.start), this.y(row), this.stepWidth, this.rowHeight);
+    }
     g.fillStyle = c.quiet;
     for (let t = Math.ceil(this.scrollX / BAR) * BAR; t < this.length; t += BAR) {
       g.fillRect(Math.round(this.x(t)) - 1, this.ruler, 2, this.h);
     }
     g.fillStyle = c.panel;
     g.fillRect(0, this.ruler, this.gutter, this.h);
-    KIT.forEach((drum, row) => this.label(g, c, row, drum.name, false));
+    this.rows.forEach((drum, row) => this.label(g, c, row, drum.name, false));
   }
 }

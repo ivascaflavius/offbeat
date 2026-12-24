@@ -23,8 +23,40 @@
     </div>
     <p id="home-text">This circle is a loop. Press play, then change anything you like.</p>
     <div class="home-more">
+      <button id="home-learn" class="solid" type="button">Learn to make music</button>
       <button id="home-songs" type="button">Songs</button>
       <button id="home-new" type="button">New loop</button>
+    </div>
+  </main>
+
+  <main id="learn" class="screen page">
+    <header class="page-top"><button id="learn-back" class="icon" type="button" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><h1>Learn</h1></header>
+    <div class="page-body">
+      <section class="learn-hero">
+        <p id="learn-say"></p>
+        <div class="home-more"><button id="learn-next" class="solid" type="button"></button>
+          <button id="learn-open" type="button">Open my track in the Studio</button></div>
+      </section>
+      <button id="learn-rhythm" class="feature" type="button"><b>Rhythm trainer</b><small>Tap along and see whether you are early, late or right on the beat.</small></button>
+      <div id="path"></div>
+    </div>
+  </main>
+
+  <main id="rhythm" class="screen page">
+    <header class="page-top"><button id="rhythm-back" class="icon" type="button" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><h1>Rhythm trainer</h1></header>
+    <div class="rhythm-body">
+      <div class="rhythm-play">
+        <p id="rhythm-say"></p>
+        <div id="rhythm-strip" class="strip16" aria-hidden="true"></div>
+        <button id="rhythm-pad" class="tap" type="button"><span id="rhythm-cue">Tap here</span></button>
+        <p id="rhythm-result" role="status" aria-live="polite"></p>
+        <div class="home-more"><button id="rhythm-start" class="solid" type="button">Start</button>
+          <button id="rhythm-calibrate" type="button">Changed headphones?</button></div>
+      </div>
+      <div class="rhythm-choose">
+        <div class="field"><span>Speed, in beats per minute</span><div class="segments" id="rhythm-tempos"></div></div>
+        <div class="list" id="rhythm-levels"></div>
+      </div>
     </div>
   </main>
 
@@ -38,6 +70,26 @@
       <button id="redo" class="icon" type="button" aria-label="Redo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 7 4 4-4 4M19 11h-9a5 5 0 0 0 0 10h3"/></svg></button>
       <button id="export-open" class="solid" type="button" aria-haspopup="dialog">Export</button>
     </header>
+
+    <section class="coach" id="coach" aria-label="Lesson">
+      <div class="coach-top">
+        <button id="coach-close" class="icon" type="button" aria-label="Leave the lesson"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+        <b id="coach-title"></b>
+        <span id="coach-progress" class="dots" role="img"></span>
+        <button id="coach-undo" class="icon" type="button" aria-label="Undo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 5 11l4 4M5 11h9a5 5 0 0 1 0 10h-3"/></svg></button>
+      </div>
+      <p id="coach-say"></p>
+      <p id="coach-note" role="status" aria-live="polite"></p>
+      <div class="coach-buttons">
+        <button id="coach-hear" type="button">Hear it</button>
+        <button id="coach-before" type="button">Before</button>
+        <button id="coach-hint" type="button">Hint</button>
+        <button id="coach-show" type="button">Show me</button>
+        <button id="coach-why" type="button">Why does this work?</button>
+        <button id="coach-skip" type="button">Skip</button>
+        <button id="coach-next" class="solid" type="button">Start</button>
+      </div>
+    </section>
 
     <section class="song" aria-label="Song">
       <canvas id="timeline" aria-label="Song timeline. Tap a block to open it."></canvas>
@@ -71,17 +123,20 @@
         <div class="tools" id="tools">
           <button id="tool-select" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path stroke-dasharray="3 3" d="M4 4h16v16H4z"/></svg><span>Select</span></button>
           <button id="tool-key" type="button" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg><span>In key</span></button>
+          <button id="tool-chord" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg><span>Chord</span></button>
           <button id="tool-soft" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19v-5M12 19V9M19 19V4"/></svg><span>Soft hits</span></button>
+          <button id="tool-pads" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg><span>Play live</span></button>
           <button id="tool-repeat" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12V9a3 3 0 0 1 3-3h12m-3-3 3 3-3 3M20 12v3a3 3 0 0 1-3 3H5m3 3-3-3 3-3"/></svg><span>Repeat bar</span></button>
           <button id="zoom-out" type="button" aria-label="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 20 20M8 10.5h5"/></svg><span>Out</span></button>
           <button id="zoom-in" type="button" aria-label="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 20 20M8 10.5h5M10.5 8v5"/></svg><span>In</span></button>
-          <label class="pick"><span>Length</span><select id="pattern-bars" aria-label="Pattern length">
+          <label class="pick" data-tool="pattern-bars"><span>Length</span><select id="pattern-bars" aria-label="Pattern length">
             <option value="1">1 bar</option><option value="2">2 bars</option><option value="4">4 bars</option><option value="8">8 bars</option></select></label>
         </div>
         <div class="tools selection" id="selection" hidden>
           <button id="sel-copy" type="button">Copy</button>
           <button id="sel-paste" type="button">Paste</button>
           <button id="sel-duplicate" type="button">Duplicate</button>
+          <button id="sel-arp" type="button">Arpeggio</button>
           <button id="sel-delete" type="button">Delete</button>
           <label class="level"><span>Loudness</span><input id="velocity" type="range" min="0.1" max="1" step="0.05"></label>
           <button id="sel-done" type="button">Done</button>
@@ -90,6 +145,13 @@
           <canvas id="grid" aria-label="Beat grid. Tap a square to add or remove a hit."></canvas>
           <canvas id="roll" aria-label="Piano roll. Tap to add a note, drag to move it." hidden></canvas>
           <i class="playhead" id="notes-head" hidden></i>
+        </div>
+        <div class="pads" id="pads" hidden>
+          <div class="pads-keys" id="pads-keys"></div>
+          <div class="pads-more">
+            <button id="pads-click" type="button" aria-pressed="false">Click</button>
+            <label><span>Timing help</span><input id="pads-help" type="range" min="0" max="1" step="0.05" value="1"></label>
+          </div>
         </div>
       </div>
 
@@ -130,7 +192,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18V6L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>
         <input id="master" type="range" min="0" max="1" step="0.01" aria-label="Master volume">
       </label>
-      <div class="tempo" role="group" aria-label="Tempo">
+      <div class="tempo" id="tempo" role="group" aria-label="Tempo">
         <button id="slower" type="button" aria-label="Slower">&minus;</button>
         <label><input id="bpm" type="number" inputmode="numeric" min="60" max="180" aria-label="Beats per minute"><span>BPM</span></label>
         <button id="faster" type="button" aria-label="Faster">+</button>
@@ -148,10 +210,18 @@
     </div>
     <div class="field"><span>Controls</span><div class="segments" id="views"></div></div>
     <div class="stack">
+      <button id="menu-why" type="button">Why does this work?</button>
       <button id="menu-songs" type="button">All songs</button>
       <button id="menu-save" type="button">Save a project file</button>
+      <button id="menu-home" type="button">Home</button>
       <button class="solid" type="button" data-close>Done</button>
     </div>
+  </dialog>
+
+  <dialog id="why" aria-labelledby="why-title">
+    <h2 id="why-title" tabindex="-1" autofocus>Why does this work?</h2>
+    <div id="why-text"></div>
+    <button class="solid wide" type="button" data-close>Got it</button>
   </dialog>
 
   <dialog id="songs" aria-labelledby="songs-title">

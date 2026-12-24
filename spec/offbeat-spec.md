@@ -348,9 +348,9 @@ Timeline, patterns, sections, mixer, effects, Pump, automation, transition sound
 
 Home, Learn and Rhythm screens, lesson runner, all 16 lessons, rhythm trainer, fading help and the “Why does this work?” explanations. Also the Studio tools the lessons rely on: chord stamps, arpeggios, a metronome, and live recording from on-screen pads with a snap strength slider.
 
-- [ ] Every lesson can be completed, skipped, repeated and resumed
-- [ ] Every lesson's finished layer passes that lesson's own checks
-- [ ] Even taps score as steady after calibration, whatever the delay
+- [x] Every lesson can be completed, skipped, repeated and resumed
+- [x] Every lesson's finished layer passes that lesson's own checks
+- [x] Even taps score as steady after calibration, whatever the delay
 - [ ] Someone who has never used a DAW finishes lesson 1 without help
 - [ ] That person has a loop they like within 5 minutes
 

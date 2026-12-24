@@ -4,6 +4,7 @@ const DB = 'offbeat';
 const STORE = 'projects';
 const LAST = 'offbeat-last-song';
 const SAVE_DELAY = 1000;
+const newId = () => crypto.randomUUID?.() ?? String(Date.now());
 
 function openDb() {
   return new Promise((resolve, reject) => {
@@ -32,6 +33,12 @@ async function run(mode, action) {
 // The first version kept a bare project under the key "current". It still opens.
 const unwrap = (id, value) => (value ? { id, project: value.project ?? value, savedAt: value.savedAt ?? 0 } : null);
 
+/** Records that are not songs, such as progress through the lessons. */
+export const loadRecord = (id) => run('readonly', (s) => s.get(id));
+export const saveRecord = (id, value) => run('readwrite', (s) => s.put(value, id));
+export const COURSE = 'course';
+
+export const saveSong = (project, id = newId()) => saveRecord(id, { project, savedAt: Date.now() });
 export const loadSong = async (id) => unwrap(id, await run('readonly', (s) => s.get(id)));
 export const deleteSong = (id) => run('readwrite', (s) => s.delete(id));
 
@@ -40,7 +47,7 @@ export async function listSongs() {
   const [ids, values] = await Promise.all([
     run('readonly', (s) => s.getAllKeys()), run('readonly', (s) => s.getAll()),
   ]);
-  return ids.map((id, i) => unwrap(id, values[i])).sort((a, b) => b.savedAt - a.savedAt);
+  return ids.map((id, i) => unwrap(id, values[i])).filter((s) => s.id !== COURSE).sort((a, b) => b.savedAt - a.savedAt);
 }
 
 export async function loadLastSong() {
@@ -52,7 +59,8 @@ export async function loadLastSong() {
 export class Autosave {
   #timer = 0;
   #asked = false;
-  id = crypto.randomUUID?.() ?? String(Date.now());
+  id = newId();
+  sink = null; // when set, edits are saved here instead of as a song
 
   constructor(store, onStatus) {
     this.store = store;
@@ -67,10 +75,17 @@ export class Autosave {
   }
 
   /** Open a project. Without an id it is a new song, saved at its first edit. */
-  async open(project, id = crypto.randomUUID?.() ?? String(Date.now())) {
+  async open(project, id = newId()) {
     await this.flush();
     this.id = id;
     this.#remember();
+    this.store.open(project);
+  }
+
+  /** Send edits somewhere else for a while, without touching the open song. */
+  async divert(sink, project) {
+    await this.flush();
+    this.sink = sink;
     this.store.open(project);
   }
 
@@ -83,6 +98,11 @@ export class Autosave {
     this.#timer = 0;
     const { id } = this;
     try {
+      if (this.sink) {
+        await this.sink(this.store.project);
+        this.onStatus(true);
+        return;
+      }
       const value = { project: this.store.project, savedAt: Date.now() };
       await run('readwrite', (s) => s.put(value, id));
       this.#remember();
